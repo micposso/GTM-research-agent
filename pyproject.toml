@@ -1,0 +1,22 @@
+[project]
+name = "foundry-crew"
+version = "0.1.0"
+description = "A starter CrewAI crew powered by Microsoft Foundry"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "crewai>=1.15.52,<2",
+    "openai>=2,<3",
+    "python-dotenv>=1,<2",
+]
+
+[project.scripts]
+run_crew = "foundry_crew.crew:main"
+test-connection = "foundry_crew.connection:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.crewai]
+type = "crew"
