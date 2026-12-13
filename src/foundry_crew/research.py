@@ -34,6 +34,10 @@ class Finding(BaseModel):
     source_url: str
     publisher_domain: str
     retrieved_at: datetime
+    page_seller: str | None = None
+
+    def supports_name(self, name: str) -> bool:
+        return bool(name.strip()) and (name in self.quote or name == self.page_seller)
 
 
 class Findings(BaseModel):

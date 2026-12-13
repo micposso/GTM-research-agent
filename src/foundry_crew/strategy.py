@@ -25,20 +25,21 @@ class StrategyInput(Record):
         Limits.from_brief(self.brief)
         data = self.analysis
         ResearchInput(findings=data.citations, unanswered_questions=data.research_gaps)
-        quotes = {item.evidence_id: item.quote for item in data.citations}
+        sources = {item.evidence_id: item for item in data.citations}
         if not data.competitor_comparison:
             raise ValueError("At least one documented offer is required.")
         for row in data.competitor_comparison:
-            if (not row.competitor or row.offer != quotes.get(row.evidence_id)
-                    or row.competitor not in row.offer):
+            source = sources.get(row.evidence_id)
+            if (not source or row.offer != source.quote
+                    or not source.supports_name(row.competitor)):
                 raise ValueError("Offer does not match its source.")
         for price in data.pricing_matrix:
-            quote = quotes.get(price.evidence_id, "")
-            if (not price.competitor or price.competitor not in quote
-                    or (price.price_terms is not None and price.price_terms not in quote)):
+            source = sources.get(price.evidence_id)
+            if (not source or not source.supports_name(price.competitor)
+                    or (price.price_terms is not None and price.price_terms not in source.quote)):
                 raise ValueError("Unverified price.")
         for item in data.market_opportunities + data.risks:
-            if not item.evidence_ids or set(item.evidence_ids) - quotes.keys():
+            if not item.evidence_ids or set(item.evidence_ids) - sources.keys():
                 raise ValueError("Unknown insight source.")
         return self
 

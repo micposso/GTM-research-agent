@@ -303,3 +303,58 @@ Exit 0 indicates a strategy draft, 1 indicates insufficient evidence or a
 failed stage, and 2 indicates invalid arguments or declined approval.
 Rerunning starts a new directory. Saved reports may contain sensitive
 business information. The final Head Planner review and export remain pending.
+
+### Live diagnostic, December 13, 2026
+
+On commit 328fc6c, TEST used llama3.2:1b and the direct
+[Boston Barbecue menu](https://www.boston-barbecue.com/boxed-meals).
+No paid search or Foundry calls were made. These are single-run observations.
+
+- Run gtm-u5dmhd6x took 40.15 seconds including human review. The brief
+  targeted Boston office managers with a USD 500 cap over four weeks and
+  direct outreach only. The planner preserved those constraints but omitted
+  the requested delivery question. E001 through E003 repeated one introduction.
+  None answered the planned demand, competitive pricing or volume questions.
+  Review was approved for diagnostics only. The draft declared USD 0 and
+  covered weeks 1-4. Its differentiation lacked evidence. Exit 0 confirms
+  the pipeline completed. The draft is unsuitable for a launch decision.
+- Run gtm-l4mx5_27 took 10.89 seconds. Explicit questions about the pulled
+  chicken lunch price, catering minimum and lead time survived planning.
+  The fetched text contained all three answers. Two findings repeated the
+  introduction, one question was left open and navigation text entered the
+  competitor name. Review was declined (exit 2), so no strategy was produced.
+
+Both runs scored 0/3 supported answers on manual review. The current
+relevance check accepts a single shared term. Test navigation filtering,
+answer-specific evidence checks and repeated passages before relying on
+coverage counts. Prices can change, so compare against the fetched page
+rather than search snippets. Raw stage files remain local under runs/.
+
+### Foundry comparison, December 13, 2026
+
+The deployment named gpt-5 returned DeploymentNotFound. DEV used the
+configured gpt-5-mini deployment and the same first-party menu, without
+SerpAPI. No local credentials or raw reports are included here.
+
+- Run gtm-e8x2v7ah answered the three requested questions but added
+  three more. Menu prices did not establish buyer budgets or purchasing
+  behavior. The Analyst rejected all offers. The selected price passages
+  did not include the seller name. Exit 1 after 109.57 seconds.
+- Run gtm-qe4ldt17 used the exact-list instruction and the operator-supplied
+  seller. The plan kept only the requested questions. Manual review found
+  three supported answers out of three, versus zero out of three in the
+  targeted Ollama run. This is a single-page comparison, not a general
+  model benchmark. Analysis still failed on this attempt (55.72 seconds).
+- A separate diagnostic showed that multiple prices could be concatenated.
+  After narrowing the extraction prompt, rerunning the Analyst against the
+  unchanged research correctly returned USD 27 per person for the pulled
+  chicken lunch. The source excerpts also support a USD 250 minimum and
+  at least two days of notice. The minimum and lead time do not constitute
+  additional offers. The Analyst still reports pricing gaps for those rows.
+
+To reproduce with explicit approval for paid calls, run the following
+from PowerShell. Live menu values and generated results can vary.
+
+```powershell
+uv run python -m foundry_crew.workflow --env DEV --seller "Boston Barbecue" --source https://www.boston-barbecue.com/boxed-meals --brief 'Target market: Boston office managers. Launch boxed lunch catering. Use exactly these research questions verbatim: What is the Pulled Chicken Boxed Lunch price per person? What is the catering minimum? How many days ahead must orders be placed? Constraints: $500 maximum over four weeks, direct outreach only.'
+```

@@ -24,12 +24,13 @@ from .strategy import StrategyInput, strategize
 
 class GTMFlow(Flow):
     def __init__(self, brief: str, env: str, hosts: set[str], source: str | None,
-                 directory: Path) -> None:
+                 directory: Path, seller: str | None = None) -> None:
         super().__init__()
         self.brief = brief
         self.env = env
         self.hosts = hosts
         self.source = source
+        self.seller = seller
         self.directory = directory
         self.status = 1
         self.context: StrategyInput | None = None
@@ -58,6 +59,12 @@ class GTMFlow(Flow):
                 raise ValueError("Missing search configuration.")
         pages = await collect(self.plan, self.hosts, self.source, key)
         result = await asyncio.to_thread(research, self.plan, pages, self.env)
+        if self.seller:
+            for item in result.findings:
+                if not any(url == self.source == item.source_url and self.seller in text
+                           and item.quote in text for url, text, _ in pages[item.question]):
+                    raise ValueError("Seller not found on the supplied page.")
+                item.page_seller = self.seller
         self.evidence = ResearchInput.model_validate(result.model_dump())
         self.save("research.json", self.evidence)
 
@@ -98,7 +105,10 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--source")
     mode.add_argument("--domain", action="append")
+    parser.add_argument("--seller", type=str.strip, help="Seller on a first-party --source page.")
     args = parser.parse_args()
+    if args.seller is not None and (not args.source or not args.seller):
+        parser.error("--seller requires a name and a first-party --source page.")
     if not args.brief:
         parser.error("Provide a business brief.")
     try:
@@ -125,7 +135,7 @@ def main() -> int:
         directory = Path(mkdtemp(prefix="gtm-", dir="runs"))
         print(f"Run directory: {directory}", file=sys.stderr)
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
-            flow = GTMFlow(args.brief, args.env, hosts, args.source, directory)
+            flow = GTMFlow(args.brief, args.env, hosts, args.source, directory, args.seller)
             flow.kickoff()
         if flow.status == 0:
             print((directory / "strategy.json").read_text(encoding="utf-8"), end="")

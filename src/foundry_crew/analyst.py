@@ -132,7 +132,7 @@ def analyze(data: ResearchInput, env: str = DEFAULT_ENV) -> Analysis:
     offers = generate_draft(data, env).offers if sources else []
     for row in offers:
         source = sources.get(row.evidence_id)
-        if not source or not row.competitor or row.competitor not in source.quote:
+        if not source or not source.supports_name(row.competitor):
             gaps.append("Verify competitor names against the supplied sources.")
             continue
         key = (row.competitor, row.evidence_id)

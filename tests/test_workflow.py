@@ -67,14 +67,18 @@ class WorkflowTests(unittest.TestCase):
 
     def test_citation_through_real_handoffs(self) -> None:
         item = self.research.return_value.findings[0]
+        self.args.extend(["--seller", "SampleBox"])
+        item.question = "What do vegetarian lunches cost?"
+        self.generate_plan.return_value.questions = [item.question]
+        item.quote = "Vegetarian lunches cost USD 12 per meal."
         self.collect.return_value = {
-            item.question: [(item.source_url, item.quote, item.retrieved_at)]
+            item.question: [(item.source_url, "SampleBox menu. " + item.quote, item.retrieved_at)]
         }
         self.research.side_effect = research
         self.analyze.side_effect = analyze
         self.strategize.side_effect = strategize
         offer = Offer(evidence_id="E001", competitor="SampleBox",
-                      product="vegetarian lunches", price="USD 12 per meal",
+                      product="Vegetarian lunches", price="USD 12 per meal",
                       place="website", promotion="", people="", process="",
                       physical_evidence="")
         fields = self.strategize.return_value.model_dump(include=set(StrategyDraft.model_fields))
@@ -85,9 +89,25 @@ class WorkflowTests(unittest.TestCase):
               patch("foundry_crew.strategy.generate_draft", return_value=StrategyDraft(**fields))):
             self.assertEqual(self.execute(), 0, self.err.getvalue())
         result = Strategy.model_validate_json(self.out.getvalue())
-        self.assertEqual(result.citations, [item])
+        self.assertEqual(result.citations, [item.model_copy(update={"page_seller": "SampleBox"})])
         self.assertEqual(result.brief, self.args[2])
         self.assertIn("Missing evidence for promotion.", result.research_gaps)
+
+    def test_unverified_seller_stops_analysis(self) -> None:
+        self.args.extend(["--seller", "Unknown Seller"])
+        item = self.research.return_value.findings[0]
+        self.research.return_value.findings = [item]
+        self.collect.return_value = {
+            item.question: [(item.source_url, item.quote, item.retrieved_at)]
+        }
+        self.assertEqual(self.execute(), 1)
+        self.analyze.assert_not_called()
+
+    def test_seller_cannot_label_search_results(self) -> None:
+        self.args[-2:] = ["--domain", "samplebox.invalid", "--seller", "SampleBox"]
+        with self.assertRaises(SystemExit):
+            self.execute()
+        self.generate_plan.assert_not_called()
 
     def test_no_verified_offers(self) -> None:
         self.analyze.return_value.competitor_comparison.clear()

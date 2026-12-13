@@ -46,6 +46,17 @@ class AnalystTests(unittest.TestCase):
         report = analyze(self.data)
         self.assertEqual([row.evidence_id for row in report.pricing_matrix], ["E002"])
 
+    def test_page_seller_does_not_authorize_other_names_or_prices(self) -> None:
+        item = self.data.findings[0]
+        item.page_seller = "SampleBox"
+        item.quote = "Vegetarian lunches cost USD 12 per meal."
+        self.first.competitor = "UnknownBox"
+        self.assertFalse(any(row.evidence_id == item.evidence_id
+                             for row in analyze(self.data).pricing_matrix))
+        self.first.competitor = "SampleBox"
+        self.first.price = "USD 12 per meal USD 20 per meal"
+        self.assertIsNone(analyze(self.data).pricing_matrix[0].price_terms)
+
     def test_reject_duplicate_or_invalid_citations(self) -> None:
         for change in ({"evidence_id": "E001"}, {"source_url": "bad"}, {"quote": " "}):
             data = self.data.model_dump()

@@ -18,6 +18,12 @@ uv run python -m foundry_crew.workflow --source https://example.com/menu --brief
 ```
 
 TEST uses local models and fetches the supplied page over the network.
+For a seller's own menu, optionally add `--seller 'Business Name'` to
+`--source`. Confirm the publisher yourself. The flow checks that the exact
+name and each quote occur on the page, then keeps the name separately as
+`page_seller`. This text check cannot establish ownership. Use trusted
+saved reports, as downstream stages do not refetch pages. Search mode
+does not allow a shared seller label.
 For paid search, replace `--source URL` with one or more `--domain publisher.example`
 options. SerpAPI requires a key and separate approval even in TEST.
 DEV requires approval before paid Foundry inference.
