@@ -59,3 +59,11 @@ def ollama_settings() -> tuple[str, str]:
 def search_key() -> str:
     load_dotenv(Path.cwd() / ".env")
     return os.getenv("SERPAPI_API_KEY", "").strip()
+
+
+def search_mcp_dir() -> Path:
+    load_dotenv(Path.cwd() / ".env")
+    path = Path(os.getenv("SEARCH_MCP_DIR", "").strip() or "../search-MCP").resolve()
+    if not all((path / name).is_file() for name in ("server.py", "uv.lock", ".env")):
+        raise ValueError("Check SEARCH_MCP_DIR and the server's .env and uv.lock.")
+    return path

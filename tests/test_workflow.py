@@ -115,6 +115,16 @@ class WorkflowTests(unittest.TestCase):
         self.strategize.assert_not_called()
         self.assertTrue(list(Path("runs").glob("*/analysis.json")))
 
+    @patch("foundry_crew.workflow.search_mcp_dir", return_value=Path("server"))
+    @patch("foundry_crew.workflow.collect_mcp")
+    def test_mcp_route(self, discover, directory) -> None:
+        self.args[-2:] = ["--mcp-search"]
+        discover.return_value = {}
+        self.assertEqual(self.execute(), 0, self.err.getvalue())
+        discover.assert_awaited_once_with(self.generate_plan.return_value, directory.return_value)
+        self.collect.assert_not_called()
+        self.search_key.assert_not_called()
+
     def test_decline_search(self) -> None:
         self.args[-2:] = ["--domain", "samplebox.invalid"]
         self.approve.return_value = False

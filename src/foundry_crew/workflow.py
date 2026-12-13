@@ -16,21 +16,23 @@ from .analyst import ResearchInput, analyze
 from .guardrails import Limits
 from .models import DEFAULT_ENV, PROFILES
 from .planner import generate_plan
-from .research import collect, research
+from .research import collect, collect_mcp, research
 from .research_tools import allowed, approve
-from .settings import search_key
+from .settings import search_key, search_mcp_dir
 from .strategy import StrategyInput, strategize
 
 
 class GTMFlow(Flow):
     def __init__(self, brief: str, env: str, hosts: set[str], source: str | None,
-                 directory: Path, seller: str | None = None) -> None:
+                 directory: Path, seller: str | None = None,
+                 mcp_dir: Path | None = None) -> None:
         super().__init__()
         self.brief = brief
         self.env = env
         self.hosts = hosts
         self.source = source
         self.seller = seller
+        self.mcp_dir = mcp_dir
         self.directory = directory
         self.status = 1
         self.context: StrategyInput | None = None
@@ -47,8 +49,14 @@ class GTMFlow(Flow):
 
     @listen(plan_market)
     async def gather(self) -> None:
-        key = ""
-        if not self.source:
+        if self.mcp_dir:
+            pages = await collect_mcp(self.plan, self.mcp_dir)
+            if pages is None:
+                self.status = 2
+                return
+        elif self.source:
+            pages = await collect(self.plan, self.hosts, self.source, "")
+        else:
             count = len(self.plan.questions)
             print(self.plan.model_dump_json(indent=2), file=sys.stderr)
             if not approve(f"Send market and questions to SerpAPI for up to {count} paid searches?"):
@@ -57,7 +65,7 @@ class GTMFlow(Flow):
             key = search_key()
             if not key:
                 raise ValueError("Missing search configuration.")
-        pages = await collect(self.plan, self.hosts, self.source, key)
+            pages = await collect(self.plan, self.hosts, self.source, key)
         result = await asyncio.to_thread(research, self.plan, pages, self.env)
         if self.seller:
             for item in result.findings:
@@ -104,6 +112,7 @@ def main() -> int:
     parser.add_argument("--env", type=str.upper, choices=PROFILES, default=DEFAULT_ENV)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--source")
+    mode.add_argument("--mcp-search", action="store_true", help="Discover pages via external MCP.")
     mode.add_argument("--domain", action="append")
     parser.add_argument("--seller", type=str.strip, help="Seller on a first-party --source page.")
     args = parser.parse_args()
@@ -111,9 +120,17 @@ def main() -> int:
         parser.error("--seller requires a name and a first-party --source page.")
     if not args.brief:
         parser.error("Provide a business brief.")
+    mcp_dir = None
+    if args.mcp_search:
+        try:
+            mcp_dir = search_mcp_dir()
+        except ValueError as exc:
+            parser.error(str(exc))
     try:
         Limits.from_brief(args.brief)
-        if args.source is not None:
+        if args.mcp_search:
+            hosts = set()
+        elif args.source is not None:
             host = urlsplit(args.source).hostname
             if not host or not allowed(args.source, {host}):
                 parser.error("Use one public HTTPS page without credentials, query or fragment.")
@@ -135,7 +152,7 @@ def main() -> int:
         directory = Path(mkdtemp(prefix="gtm-", dir="runs"))
         print(f"Run directory: {directory}", file=sys.stderr)
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
-            flow = GTMFlow(args.brief, args.env, hosts, args.source, directory, args.seller)
+            flow = GTMFlow(args.brief, args.env, hosts, args.source, directory, args.seller, mcp_dir)
             flow.kickoff()
         if flow.status == 0:
             print((directory / "strategy.json").read_text(encoding="utf-8"), end="")

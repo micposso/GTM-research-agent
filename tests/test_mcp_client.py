@@ -1,0 +1,80 @@
+import asyncio
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from mcp.types import CallToolResult
+
+from foundry_crew.mcp_client import MAX_SEARCHES, RESULT_LIMIT, web_search
+from foundry_crew.planner import ResearchPlan
+from foundry_crew.research import collect_mcp, main
+
+
+def response(*urls: str) -> CallToolResult:
+    return CallToolResult(content=[], structuredContent={"result": [
+        {"url": url, "title": "Listing", "snippet": "Not verified."} for url in urls
+    ]})
+
+
+class DiscoveryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.plan = ResearchPlan(target_market="Boston", constraints=[],
+                                 research_objectives=["Compare"], questions=["What price?"])
+        self.session = self.enterContext(patch("foundry_crew.research.search_session"))
+        self.client = AsyncMock()
+        self.session.return_value.__aenter__.return_value = self.client
+        self.approve = self.enterContext(patch("foundry_crew.research.approve", return_value=True))
+        self.fetch = self.enterContext(patch("foundry_crew.research_tools.fetch_page",
+                                             return_value="Actual page text."))
+        self.err = self.enterContext(redirect_stderr(StringIO()))
+        self.url = "https://menu.invalid/lunch"
+
+    def test_reader_uses_pages_and_caches_across_queries(self) -> None:
+        self.plan.questions += ["What price?", "Where?"]
+        self.client.call_tool.return_value = response(
+            "http://unsafe.invalid", self.url, self.url, self.url + "?token=x",
+            "https://second.invalid/",
+        )
+        pages = asyncio.run(collect_mcp(self.plan, Path("server")))
+        self.assertEqual(self.client.call_tool.call_count, 2)
+        self.client.call_tool.assert_any_await(
+            "web_search", {"query": "Boston What price?", "limit": RESULT_LIMIT}
+        )
+        self.assertEqual(self.fetch.call_count, 2)
+        self.assertEqual(pages["Where?"][0][1], "Actual page text.")
+        self.assertEqual(self.approve.call_count, 2)
+        self.session.return_value.__aexit__.assert_awaited_once()
+
+    def test_cap_and_errors(self) -> None:
+        self.plan.questions = [f"Question {i}" for i in range(MAX_SEARCHES + 2)]
+        self.client.call_tool.side_effect = [
+            CallToolResult(content=[], isError=True),
+            CallToolResult(content=[], structuredContent={"result": [{}]}),
+            TimeoutError(), response(), response(self.url),
+        ]
+        pages = asyncio.run(collect_mcp(self.plan, Path("server")))
+        self.assertEqual(self.client.call_tool.call_count, MAX_SEARCHES)
+        self.assertEqual(list(pages), ["Question 4"])
+
+    def test_reject_excess_results(self) -> None:
+        self.client.call_tool.return_value = response(*([self.url] * (RESULT_LIMIT + 1)))
+        with self.assertRaises(ValueError):
+            asyncio.run(web_search(self.client, "Boston"))
+
+    def test_decline_search(self) -> None:
+        self.approve.return_value = False
+        with (patch("sys.argv", ["research", "--plan", "plan.json", "--mcp-search"]),
+              patch("pathlib.Path.read_text", return_value=self.plan.model_dump_json()),
+              patch("foundry_crew.research.search_mcp_dir", return_value=Path("server")),
+              patch("foundry_crew.research.search_key") as key):
+            self.assertEqual(main(), 2)
+            key.assert_not_called()
+        self.session.assert_not_called()
+
+    def test_decline_hosts(self) -> None:
+        self.approve.side_effect = [True, False]
+        self.client.call_tool.return_value = response(self.url)
+        self.assertIsNone(asyncio.run(collect_mcp(self.plan, Path("server"))))
+        self.fetch.assert_not_called()

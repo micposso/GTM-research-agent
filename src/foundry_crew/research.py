@@ -17,10 +17,11 @@ from pydantic import BaseModel
 import yaml
 
 from .crew import agent_definitions
+from .mcp_client import MAX_SEARCHES, search_session, web_search
 from .models import DEFAULT_ENV, PROFILES, model_for
 from .planner import ResearchPlan
 from .research_tools import allowed, approve, page_server, read_page, search
-from .settings import search_key
+from .settings import search_key, search_mcp_dir
 
 
 class Passage(BaseModel):
@@ -69,20 +70,13 @@ def select_quote(plan: ResearchPlan, question: str, text: str, env: str) -> str:
 Pages = dict[str, list[tuple[str, str, datetime]]]
 
 
-async def collect(plan: ResearchPlan, hosts: set[str], source: str | None, key: str) -> Pages:
+async def read_candidates(candidates: dict[str, list[str]], hosts: set[str]) -> Pages:
     pages = {}
     cache = {}
+    if not any(candidates.values()):
+        return pages
     async with create_connected_server_and_client_session(page_server(hosts)) as client:
-        for question in dict.fromkeys(plan.questions):
-            if source:
-                links = [source]
-            else:
-                scope = " OR ".join(f"site:{host}" for host in sorted(hosts))
-                try:
-                    links = search(f"{plan.target_market} {question} ({scope})", key)
-                except (OSError, HTTPException, ValueError):
-                    print("Search failed. Question left unanswered.", file=sys.stderr)
-                    continue
+        for question, links in candidates.items():
             for url in [link for link in dict.fromkeys(links) if allowed(link, hosts)][:2]:
                 if url not in cache:
                     text = await read_page(client, url)
@@ -90,6 +84,60 @@ async def collect(plan: ResearchPlan, hosts: set[str], source: str | None, key: 
                 if cache[url][1]:
                     pages.setdefault(question, []).append(cache[url])
     return pages
+
+
+async def collect(plan: ResearchPlan, hosts: set[str], source: str | None, key: str) -> Pages:
+    candidates = {}
+    scope = " OR ".join(f"site:{host}" for host in sorted(hosts))
+    for question in dict.fromkeys(plan.questions):
+        if source:
+            candidates[question] = [source]
+        else:
+            try:
+                candidates[question] = search(f"{plan.target_market} {question} ({scope})", key)
+            except (OSError, HTTPException, ValueError):
+                print("Search failed. Question left unanswered.", file=sys.stderr)
+    return await read_candidates(candidates, hosts)
+
+
+async def collect_mcp(plan: ResearchPlan, directory: Path) -> Pages | None:
+    questions = list(dict.fromkeys(plan.questions))
+    if len(questions) > MAX_SEARCHES:
+        print(f"Searching only the first {MAX_SEARCHES} distinct questions. "
+              "The remainder will be marked unanswered.", file=sys.stderr)
+    queries = {q: f"{plan.target_market} {q}" for q in questions[:MAX_SEARCHES]}
+    print(json.dumps(list(queries.values()), indent=2), file=sys.stderr)
+    if not approve(f"Send these queries to SerpAPI via MCP for up to {len(queries)} paid searches?"):
+        return None
+    candidates = {}
+    hosts = set()
+    async with search_session(directory) as client:
+        for question, query in queries.items():
+            try:
+                links = await web_search(client, query)
+            except (ValueError, TimeoutError):
+                print("MCP search failed. Question left unanswered.", file=sys.stderr)
+                continue
+            selected = []
+            for link in dict.fromkeys(links):
+                if not link.isascii() or not link.isprintable() or " " in link:
+                    continue
+                try:
+                    host = urlsplit(link).hostname
+                except ValueError:
+                    continue
+                if host and allowed(link, {host}):
+                    hosts.add(host)
+                    selected.append(link)
+                if len(selected) == 2:
+                    break
+            candidates[question] = selected
+    if not hosts:
+        print("No eligible HTTPS results returned by search MCP.", file=sys.stderr)
+        return {}
+    if not approve(f"Read public HTTPS pages from {', '.join(sorted(hosts))}?"):
+        return None
+    return await read_candidates(candidates, hosts)
 
 
 def relevant(question: str, quote: str) -> bool:
@@ -123,6 +171,7 @@ def main() -> int:
     parser.add_argument("--env", type=str.upper, choices=PROFILES, default=DEFAULT_ENV)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--source", help="Read one public HTTPS page without search.")
+    mode.add_argument("--mcp-search", action="store_true", help="Discover pages via external MCP.")
     mode.add_argument("--domain", action="append", help="Approved search host. Repeat as needed.")
     args = parser.parse_args()
     try:
@@ -130,7 +179,12 @@ def main() -> int:
     except (OSError, ValueError):
         parser.error("Provide a readable UTF-8 Head Planner JSON file.")
     key = ""
-    if args.source:
+    if args.mcp_search:
+        try:
+            directory = search_mcp_dir()
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.source is not None:
         try:
             hosts = {urlsplit(args.source).hostname}
         except ValueError:
@@ -148,7 +202,12 @@ def main() -> int:
         return 2
     try:
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
-            pages = asyncio.run(collect(plan, hosts, args.source, key))
+            if args.mcp_search:
+                pages = asyncio.run(collect_mcp(plan, directory))
+                if pages is None:
+                    return 2
+            else:
+                pages = asyncio.run(collect(plan, hosts, args.source, key))
             report = research(plan, pages, args.env)
     except Exception:
         print("Research failed. Check MCP, model connectivity and structured output.", file=sys.stderr)

@@ -59,6 +59,14 @@ The capstone requires **two independent implementations**, CrewAI and n8n, evalu
 - [x] Test offline handoffs, citations, empty evidence and declined approvals.
 - [ ] Validate a complete live run on representative publisher pages.
 
+## Phase IX | External search MCP integration
+
+- [x] Verify STDIO initialization and tool discovery with the separate search server.
+- [x] Route standalone and workflow research through approved, bounded MCP searches.
+- [x] Test mocked search responses, page reads, caching and cancellation.
+- [ ] Validate a paid search and inspect the resulting source excerpts.
+- [ ] Run a multi-competitor brief through the four agents and review citation coverage.
+
 ## Remaining CrewAI work
 
 - [ ] Retain tables, Markdown and timestamped source snapshots where permitted.

@@ -31,6 +31,36 @@ DEV requires approval before paid Foundry inference.
 Each run writes JSON to its own ignored `runs/gtm-*/` directory. Review
 the saved evidence before accepting gaps. See [workflow validation](docs/validation.md#8-validate-the-four-agent-flow).
 
+## Discover sources using the external search MCP
+
+Run commands from the GTM repository root. The client starts a trusted
+local STDIO server via `uv --directory ../search-MCP run --locked --env-file .env python server.py`.
+Set `SEARCH_MCP_DIR` in this project's local environment for a different
+checkout. Keep `SERPAPI_API_KEY` in the search server's own .env for this mode.
+Check the handshake and tool schema without paying for a search.
+
+```powershell
+uv run python -m foundry_crew.mcp_client
+```
+
+Choose one of these examples. Each requires separate approval before
+spending SerpAPI credits, including when using local Ollama.
+
+```powershell
+uv run python -m foundry_crew.research --mcp-search --plan plan.json
+uv run python -m foundry_crew.workflow --mcp-search --brief 'Compare boxed lunch catering for Boston office managers. Ask a separate pricing question per competitor. Plan four weeks of direct outreach with a $500 cap.'
+```
+
+The client previews queries for up to five distinct questions and calls
+`web_search` once per query with a limit of five results. Extra questions stay
+unanswered. Review the proposed hosts before allowing page reads. Declining
+at this point stops the run but cannot undo searches. The page reader tries
+up to two eligible URLs per question and caches each page within the run.
+The Research Agent keeps at most one verified excerpt per question. Search
+snippets are never used as citations. The server is closed after discovery.
+Use `--domain` separately for direct, domain-restricted SerpAPI queries or
+`--source` for a single page without search.
+
 ## Setup
 
 Use Python 3.12 and run `uv sync --locked` from the repository root.
