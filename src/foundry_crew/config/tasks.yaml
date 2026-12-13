@@ -1,9 +1,15 @@
-# Placeholders only. No tasks are loaded or executed yet.
 plan_research:
   agent: head_planner
-  description: Identify the main research questions from the business brief.
-  expected_output: A short list of research questions.
+  description: >
+    Plan market research for this brief. Do not conduct research or invent facts.
+    Copy the target customers and location together. Preserve every constraint,
+    including budget, schedule and exclusions. Ask about demand, competitors and pricing.
+  expected_output: >
+    Return JSON with target_market (customers and location), constraints
+    (only stated limits), research_objectives and questions.
+    Use a string for target_market and arrays of strings for the other fields.
 
+# Remaining tasks are placeholders.
 research_market:
   agent: research_agent
   description: Gather evidence for the research questions.

@@ -1,8 +1,8 @@
 # Foundry Crew
 
 Four CrewAI agents support market research and go-to-market planning.
-Agent definitions live in `src/foundry_crew/config/agents.yaml`. Task descriptions
-are placeholders. No workflow or external research tools run yet.
+Agent definitions live in `src/foundry_crew/config/agents.yaml`. The [Head Planner](docs/validation.md#4-run-the-head-planner) accepts a brief and returns a JSON research plan.
+Other tasks remain placeholders. No workflow or external research tools run yet.
 
 ## Setup
 
