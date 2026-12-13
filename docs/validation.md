@@ -358,3 +358,13 @@ from PowerShell. Live menu values and generated results can vary.
 ```powershell
 uv run python -m foundry_crew.workflow --env DEV --seller "Boston Barbecue" --source https://www.boston-barbecue.com/boxed-meals --brief 'Target market: Boston office managers. Launch boxed lunch catering. Use exactly these research questions verbatim: What is the Pulled Chicken Boxed Lunch price per person? What is the catering minimum? How many days ahead must orders be placed? Constraints: $500 maximum over four weeks, direct outreach only.'
 ```
+
+After human approval of the gaps, the standalone GPT-5 mini Strategy Agent
+completed a diagnostic draft using analysis-recheck.json and the same brief.
+The first draft passed. All three citations matched the saved analysis and
+all research gaps were preserved. Direct outreach covered weeks 1 through 4
+with weekly allocations of USD 0, 250, 150 and 100, totaling USD 500.
+The proposed samples, incentives and credits use the full cap. Actual costs,
+buyer demand and conversion targets remain unverified. This was a staged
+recovery, not a successful uninterrupted workflow run. The diagnostic
+artifact remains local in runs/gtm-qe4ldt17/strategy-diagnostic.json.
