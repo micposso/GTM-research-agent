@@ -7,6 +7,39 @@ The Strategy Agent reads a brief and saved analysis. Run the agents independentl
 or together through the sequential CrewAI Flow. Final report assembly and
 Google Docs export are pending. See the [project checklist](TODO.md).
 
+## Capstone submission status
+
+Reviewed December 13, 2026. The assignment requires independent CrewAI and
+n8n implementations. See the [architecture](docs/architecture.md) and
+[test runs and debugging notes](docs/validation.md).
+
+| Required submission | Evidence in this repository | Work remaining |
+| --- | --- | --- |
+| CrewAI uv project | Python package, pyproject.toml, uv.lock, four agents, Flow, tests | Finish report assembly, tables and Markdown, Docs/PDF export and run metrics |
+| Exported n8n workflow JSON | No export found | Verify Ubuntu setup, connect MCP, execute each node through Docs Writer, remove credentials and export |
+| Sample Google Doc | No document link found | Generate a linked GTM report, check formatting and citations, test the PDF option |
+| CrewAI chatbot screenshots | No screenshots found | Capture a real interaction showing the brief, results and document link |
+| README | Setup, architecture links, test instructions and known failures | Add Ubuntu/n8n setup, artifact links and measured comparison results |
+
+### Results against the rubric
+
+The GPT-5.5 direct-page run and the external search check tested different
+paths. Neither establishes final acceptance for both implementations.
+
+| Measure | Target | Evidence so far |
+| --- | --- | --- |
+| Linked answers | At least 90% | Direct menu 3/3. External search 0/1. Review whether each cited passage answers its question. |
+| Source quality | At least 80% primary or top-tier, zero broken links | The three direct answers share one first-party URL. Check all final document links and classify sources. |
+| Latency | Under 15 minutes | 337 seconds to strategy JSON including review. Time through document creation is unknown. |
+| Strategy | Human rating at least 4/5 | Score clarity, feasibility and differentiation. Approval to continue is not a score. |
+| Reproducibility | At least 80% consistent facts | Repeat the same fixed brief and compare agreed facts against expected answers. |
+| Cost | Within agreed per-run cap | Set the API cap and record actual usage. The $500 marketing budget is separate. |
+
+For comparison, run the same brief and expected facts on both systems.
+Record linked answers, source checks, elapsed time, spend, successful
+runs out of attempts, repeated facts and human scores. Keep failures in
+the comparison. No n8n measurements are available here yet.
+
 ## Run the four-agent workflow
 
 After setup, start Ollama and replace the example URL with a relevant public
@@ -36,7 +69,10 @@ the saved evidence before accepting gaps. See [workflow validation](docs/validat
 Run commands from the GTM repository root. The client starts a trusted
 local STDIO server via `uv --directory ../search-MCP run --locked --env-file .env python server.py`.
 Set `SEARCH_MCP_DIR` in this project's local environment for a different
-checkout. Keep `SERPAPI_API_KEY` in the search server's own .env for this mode.
+checkout. The current external server uses SearchApi.io and reads
+`SEARCHAPI_API_KEY` from its own .env. The assignment names SerpAPI.
+Use the direct SerpAPI route for that requirement in CrewAI and configure
+SerpAPI in n8n unless the instructor accepts the alternative.
 Check the handshake and tool schema without paying for a search.
 
 ```powershell
@@ -44,7 +80,7 @@ uv run python -m foundry_crew.mcp_client
 ```
 
 Choose one of these examples. Each requires separate approval before
-spending SerpAPI credits, including when using local Ollama.
+spending search credits, including when using local Ollama.
 
 ```powershell
 uv run python -m foundry_crew.research --mcp-search --plan plan.json

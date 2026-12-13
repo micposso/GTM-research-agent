@@ -17,7 +17,7 @@ from pydantic import BaseModel
 import yaml
 
 from .crew import agent_definitions
-from .mcp_client import MAX_SEARCHES, search_session, web_search
+from .mcp_client import MAX_SEARCHES, SearchToolError, search_session, web_search
 from .models import DEFAULT_ENV, PROFILES, model_for
 from .planner import ResearchPlan
 from .research_tools import allowed, approve, page_server, read_page, search
@@ -115,6 +115,9 @@ async def collect_mcp(plan: ResearchPlan, directory: Path) -> Pages | None:
         for question, query in queries.items():
             try:
                 links = await web_search(client, query)
+            except SearchToolError as exc:
+                print(f"{exc} Stopping further searches.", file=sys.stderr)
+                break
             except (ValueError, TimeoutError):
                 print("MCP search failed. Question left unanswered.", file=sys.stderr)
                 continue

@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from mcp.types import CallToolResult
+from mcp.types import CallToolResult, TextContent
 
 from foundry_crew.mcp_client import MAX_SEARCHES, RESULT_LIMIT, web_search
 from foundry_crew.planner import ResearchPlan
@@ -57,6 +57,16 @@ class DiscoveryTests(unittest.TestCase):
         pages = asyncio.run(collect_mcp(self.plan, Path("server")))
         self.assertEqual(self.client.call_tool.call_count, MAX_SEARCHES)
         self.assertEqual(list(pages), ["Question 4"])
+
+    def test_auth_failure_stops_and_redacts(self) -> None:
+        self.plan.questions.append("Where?")
+        detail = TextContent(type="text", text="SerpApi returned HTTP 401. private details")
+        self.client.call_tool.return_value = CallToolResult(content=[detail], isError=True)
+        self.assertEqual(asyncio.run(collect_mcp(self.plan, Path("server"))), {})
+        self.assertEqual(self.client.call_tool.call_count, 1)
+        self.assertIn("401", self.err.getvalue())
+        self.assertNotIn("private details", self.err.getvalue())
+        self.fetch.assert_not_called()
 
     def test_reject_excess_results(self) -> None:
         self.client.call_tool.return_value = response(*([self.url] * (RESULT_LIMIT + 1)))

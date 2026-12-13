@@ -2,6 +2,16 @@
 
 The capstone requires **two independent implementations**, CrewAI and n8n, evaluated on the same business briefs. A checked item means that specific deliverable or check is complete. See [architecture](docs/architecture.md) and [validation](docs/validation.md).
 
+## Submission priorities
+
+Use the [five submission artifacts and KPI table](README.md#capstone-submission-status)
+as the acceptance checklist. The phases below track engineering work.
+
+1. Pick a fixed brief, expected facts and an API spending cap. Resolve the SerpAPI provider requirement.
+2. Turn the existing JSON into one cited report with competitor and price tables, SWOT, 4P/7P and GTM actions. Retain Markdown, write to Google Docs, validate the output and offer PDF. Capture a chatbot interaction.
+3. Build the equivalent n8n workflow on Ubuntu, verify MCP with curl where supported, test each node and export the workflow JSON.
+4. Mock Docs and tool calls, record costs, latency, retries and failures, repeat the same scenario in both systems, collect human scores and publish the comparison in README.
+
 ## Phase I | Requirements and architecture
 
 - [x] Define objectives, requirements, four roles, sequential handoffs and success criteria.
@@ -57,14 +67,16 @@ The capstone requires **two independent implementations**, CrewAI and n8n, evalu
 - [x] Connect the four agents with a sequential CrewAI Flow and preserve the original brief.
 - [x] Save stage JSON, validate handoffs and require human review of gaps.
 - [x] Test offline handoffs, citations, empty evidence and declined approvals.
-- [ ] Validate a complete live run on representative publisher pages.
+- [x] Complete one direct-page GPT-5.5 run through strategy JSON.
+- [ ] Validate a multi-source run through document creation.
 
 ## Phase IX | External search MCP integration
 
 - [x] Verify STDIO initialization and tool discovery with the separate search server.
 - [x] Route standalone and workflow research through approved, bounded MCP searches.
 - [x] Test mocked search responses, page reads, caching and cancellation.
-- [ ] Validate a paid search and inspect the resulting source excerpts.
+- [x] Verify SearchApi.io returns results via MCP and inspect the two eligible pages. No qualifying price was found.
+- [ ] Demonstrate a linked answer from a discovered page and validate the required SerpAPI path.
 - [ ] Run a multi-competitor brief through the four agents and review citation coverage.
 
 ## Remaining CrewAI work

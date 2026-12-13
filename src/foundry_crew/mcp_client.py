@@ -17,6 +17,10 @@ MAX_SEARCHES = 5
 RESULT_LIMIT = 5
 
 
+class SearchToolError(ValueError):
+    """Safe diagnostics that never include raw provider output."""
+
+
 class SearchResult(BaseModel):
     title: str
     url: str
@@ -52,6 +56,12 @@ async def web_search(client: ClientSession, query: str) -> list[str]:
     async with asyncio.timeout(45):
         response = await client.call_tool("web_search", {"query": query, "limit": RESULT_LIMIT})
     if response.isError:
+        for block in response.content:
+            detail = getattr(block, "text", "")
+            if "SerpApi returned HTTP 401." in detail:
+                raise SearchToolError("SerpAPI rejected authentication (401). Check the server key.")
+            if "Set SERPAPI_API_KEY" in detail:
+                raise SearchToolError("The search server needs SERPAPI_API_KEY.")
         raise ValueError("Search tool failed.")
     data = SearchResponse.model_validate(response.structuredContent)
     return [row.url for row in data.result]

@@ -4,7 +4,7 @@
 
 **Problem.** Product teams spend days gathering market information, comparing prices and drafting launch plans. When evidence is scattered, reviewers struggle to check claims or explain why a recommendation changed.
 
-**Proposed solution.** Extend the current single-writer CrewAI project into a four-agent workflow. Microsoft Foundry provides the language model. The team submits a brief and receives a Google Doc with research, comparisons and a go-to-market (GTM) plan.
+**Current implementation.** Four CrewAI agents use local Ollama or Microsoft Foundry. The Flow saves JSON for planning, research, analysis and strategy. The target deliverable is a Google Doc with research, comparisons and a go-to-market (GTM) plan. The independent n8n implementation needs separate validation.
 
 **Business value.** A consistent report helps decision-makers compare options, challenge assumptions and decide where to invest their launch budget.
 
@@ -39,11 +39,12 @@ flowchart TD
     P -->|Research questions| R[Research Agent]
     R -->|Answers and sources| A[Analyst Agent]
     A -->|Comparisons and findings| S[Strategy Agent]
-    S -->|GTM proposal| H[Head Planner reviews report]
-    H --> D[Google Docs]
+    S --> J[Strategy JSON]
+    J -.-> H[Planned report assembly]
+    H -.-> D[Google Docs and PDF]
 ```
 
-The same Head Planner starts and finishes the workflow. CrewAI passes the brief and completed work to each agent. Sources stay attached to findings so reviewers can trace recommendations back to evidence. If sources disagree on a key fact, the planner requests clarification before relying on it.
+The Head Planner starts the workflow. The Flow asks for human review of gaps before strategy generation. Sources stay attached to findings. The planned documentation step can assemble the existing outputs into a report without adding another agent.
 
 ## 5. Tools and Integrations
 
@@ -52,7 +53,7 @@ The same Head Planner starts and finishes the workflow. CrewAI passes the brief 
 | CrewAI | Assign work, control the sequence and pass results between agents. |
 | Microsoft Foundry | Provide the language model agents use to interpret information and draft content. |
 | MCP (Model Context Protocol) | Connect the Research Agent to approved tools that read public web pages. |
-| SerpAPI | Find relevant pages through web searches. The Research Agent checks the original pages before citing them. |
+| Search | Direct domain searches use SerpAPI. The separate STDIO search server uses SearchApi.io. Both routes read original pages before citing them. |
 | Google Docs API | Create the report, format tables and links, and check that the document was saved correctly. |
 
 ## 6. Non-Functional Requirements

@@ -368,3 +368,25 @@ The proposed samples, incentives and credits use the full cap. Actual costs,
 buyer demand and conversion targets remain unverified. This was a staged
 recovery, not a successful uninterrupted workflow run. The diagnostic
 artifact remains local in runs/gtm-qe4ldt17/strategy-diagnostic.json.
+
+### Capstone evidence review, December 13, 2026
+
+The GPT-5.5 run `gtm-2t7h7p_o` used the same Boston Barbecue menu and
+three questions. The four-agent Flow completed in 337 seconds including
+human review. All three answers matched the menu, and citations E001 to
+E003 and research gaps survived the handoffs. The strategy allocated
+USD 150 and USD 350 to direct outreach over four weeks. This is marketing
+spend. Provider cost was not measured. One seller supplied all three
+citations. The 7P fields for place, promotion, people and physical evidence
+were empty. No Google Doc or human quality score was produced.
+
+The external MCP check `search-check-sq63c_u0` initially failed because a
+SearchApi.io credential was sent to SerpAPI. The separate server switched
+to SearchApi.io. One retry returned five URLs. Three redirects were filtered
+out and the two eligible page excerpts lacked a boxed-lunch price. The
+question remained unanswered. Tool connectivity passed, evidence coverage
+was 0/1. The server uses STDIO. A handshake does not demonstrate the
+assignment's curl or n8n checks.
+
+The run IDs refer to local ignored files. Include sanitized results and
+verified artifact links in the final submission.
