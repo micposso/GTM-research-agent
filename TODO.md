@@ -52,10 +52,16 @@ The capstone requires **two independent implementations**, CrewAI and n8n, evalu
 - [x] Reject invalid drafts, bound retries and repeat three synthetic scenarios locally.
 - [ ] Review actual costs, actions and feasibility on representative briefs.
 
+## Phase VIII | Agent orchestration
+
+- [x] Connect the four agents with a sequential CrewAI Flow and preserve the original brief.
+- [x] Save stage JSON, validate handoffs and require human review of gaps.
+- [x] Test offline handoffs, citations, empty evidence and declined approvals.
+- [ ] Validate a complete live run on representative publisher pages.
+
 ## Remaining CrewAI work
 
-- [ ] Connect sequential CrewAI Flows with validated handoffs and human review of gaps.
-- [ ] Retain intermediate JSON, tables, Markdown and timestamped source snapshots where permitted.
+- [ ] Retain tables, Markdown and timestamped source snapshots where permitted.
 - [ ] Add bounded retries, caching, safe logs, latency and cost tracking, token limits and budget enforcement.
 - [ ] Export a structured Google Doc, verify formatting and links, and offer PDF export.
 - [ ] Run end-to-end tests and capture the CrewAI chatbot demo.

@@ -275,3 +275,31 @@ A structured draft with invalid limits or evidence IDs triggers at most two
 regenerations. Diagnostics go to stderr. Exhaustion returns 1 without JSON.
 Provider and schema errors stop immediately. DEV approval covers all three
 drafts. No live Foundry calls were used for this check.
+
+## 8. Validate the four-agent flow
+
+Run the offline suite from the repository root. The workflow tests execute
+CrewAI Flow with synthetic evidence and mocked provider calls. They require
+no Ollama server, SerpAPI key or Foundry deployment.
+
+```powershell
+uv run python -m unittest discover -s tests -p test_workflow.py -v
+```
+
+For a live check, follow the [workflow example](../README.md#run-the-four-agent-workflow)
+with a real publisher URL. Check the unique directory printed to stderr.
+
+1. Compare plan.json with the original brief. In search mode inspect the
+   market and questions before approving the stated search count.
+2. Verify research.json excerpts against the page. With no findings the
+   flow stops here. A single page may leave many questions unanswered.
+3. Inspect analysis.json for verified offers, citations and missing data.
+   Without verified offers the flow stops. For gaps, Enter declines and
+   keeps completed files. Type yes only if the remaining evidence suffices.
+4. Check strategy.json against the original constraints and match its
+   citations back to research.json. Standard output carries the final JSON.
+
+Exit 0 indicates a strategy draft, 1 indicates insufficient evidence or a
+failed stage, and 2 indicates invalid arguments or declined approval.
+Rerunning starts a new directory. Saved reports may contain sensitive
+business information. The final Head Planner review and export remain pending.

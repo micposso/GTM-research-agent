@@ -3,8 +3,27 @@
 Four CrewAI agents support market research and go-to-market planning.
 Agent definitions live in `src/foundry_crew/config/agents.yaml`. The [Head Planner](docs/validation.md#4-run-the-head-planner) accepts a brief and returns a JSON research plan.
 The Research Agent reads a saved plan. The Analyst reads saved research findings.
-The Strategy Agent reads a brief and saved analysis. All four run independently.
-Orchestration and final reporting are pending. See the [project checklist](TODO.md).
+The Strategy Agent reads a brief and saved analysis. Run the agents independently
+or together through the sequential CrewAI Flow. Final report assembly and
+Google Docs export are pending. See the [project checklist](TODO.md).
+
+## Run the four-agent workflow
+
+After setup, start Ollama and replace the example URL with a relevant public
+HTTPS page containing competitor offers. In PowerShell, use single quotes
+around the brief to preserve dollar amounts.
+
+```powershell
+uv run python -m foundry_crew.workflow --source https://example.com/menu --brief 'Launch vegetarian office lunch delivery in Boston. $500 maximum over four weeks, direct outreach only.'
+```
+
+TEST uses local models and fetches the supplied page over the network.
+For paid search, replace `--source URL` with one or more `--domain publisher.example`
+options. SerpAPI requires a key and separate approval even in TEST.
+DEV requires approval before paid Foundry inference.
+
+Each run writes JSON to its own ignored `runs/gtm-*/` directory. Review
+the saved evidence before accepting gaps. See [workflow validation](docs/validation.md#8-validate-the-four-agent-flow).
 
 ## Setup
 
