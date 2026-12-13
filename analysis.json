@@ -1,0 +1,238 @@
+﻿{
+  "competitor_comparison": [
+    {
+      "competitor": "SampleBox",
+      "offer": "SampleBox delivers vegetarian lunches for USD 12 per meal through its website.",
+      "evidence_id": "E001"
+    },
+    {
+      "competitor": "DemoKitchen",
+      "offer": "DemoKitchen offers office catering with online booking and a dedicated coordinator.",
+      "evidence_id": "E002"
+    }
+  ],
+  "pricing_matrix": [
+    {
+      "competitor": "SampleBox",
+      "price_terms": "USD 12 per meal",
+      "evidence_id": "E001"
+    },
+    {
+      "competitor": "DemoKitchen",
+      "price_terms": null,
+      "evidence_id": "E002"
+    }
+  ],
+  "swot": {
+    "strengths": [
+      {
+        "observation": "SampleBox offers vegetarian lunches.",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "DemoKitchen offers office catering.",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "weaknesses": [
+      {
+        "observation": "Pricing for DemoKitchen cannot be established from this excerpt.",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "opportunities": [
+      {
+        "observation": "Test demand for a differentiated alternative to SampleBox's vegetarian lunches.",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "Use SampleBox's USD 12 per meal for vegetarian lunches as a benchmark in willingness-to-pay interviews.",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "Test demand for a differentiated alternative to DemoKitchen's office catering.",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "threats": [
+      {
+        "observation": "Buyers seeking vegetarian lunches may choose SampleBox over a new entrant.",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "Buyers seeking office catering may choose DemoKitchen over a new entrant.",
+        "evidence_ids": [
+          "E002"
+        ]
+      },
+      {
+        "observation": "Test whether buyers expect dedicated coordinator alongside online booking before launching a self-service alternative.",
+        "evidence_ids": [
+          "E002"
+        ]
+      },
+      {
+        "observation": "Incomplete price coverage could lead to an incorrect price ranking.",
+        "evidence_ids": [
+          "E001",
+          "E002"
+        ]
+      }
+    ]
+  },
+  "four_ps": {
+    "product": [
+      {
+        "observation": "SampleBox: vegetarian lunches",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "DemoKitchen: office catering",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "price": [
+      {
+        "observation": "SampleBox: USD 12 per meal",
+        "evidence_ids": [
+          "E001"
+        ]
+      }
+    ],
+    "place": [],
+    "promotion": []
+  },
+  "seven_ps": {
+    "product": [
+      {
+        "observation": "SampleBox: vegetarian lunches",
+        "evidence_ids": [
+          "E001"
+        ]
+      },
+      {
+        "observation": "DemoKitchen: office catering",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "price": [
+      {
+        "observation": "SampleBox: USD 12 per meal",
+        "evidence_ids": [
+          "E001"
+        ]
+      }
+    ],
+    "place": [],
+    "promotion": [],
+    "people": [
+      {
+        "observation": "DemoKitchen: dedicated coordinator",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "process": [
+      {
+        "observation": "DemoKitchen: online booking",
+        "evidence_ids": [
+          "E002"
+        ]
+      }
+    ],
+    "physical_evidence": []
+  },
+  "market_opportunities": [
+    {
+      "observation": "Test demand for a differentiated alternative to SampleBox's vegetarian lunches.",
+      "evidence_ids": [
+        "E001"
+      ]
+    },
+    {
+      "observation": "Use SampleBox's USD 12 per meal for vegetarian lunches as a benchmark in willingness-to-pay interviews.",
+      "evidence_ids": [
+        "E001"
+      ]
+    },
+    {
+      "observation": "Test demand for a differentiated alternative to DemoKitchen's office catering.",
+      "evidence_ids": [
+        "E002"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "observation": "Buyers seeking vegetarian lunches may choose SampleBox over a new entrant.",
+      "evidence_ids": [
+        "E001"
+      ]
+    },
+    {
+      "observation": "Buyers seeking office catering may choose DemoKitchen over a new entrant.",
+      "evidence_ids": [
+        "E002"
+      ]
+    },
+    {
+      "observation": "Test whether buyers expect dedicated coordinator alongside online booking before launching a self-service alternative.",
+      "evidence_ids": [
+        "E002"
+      ]
+    },
+    {
+      "observation": "Incomplete price coverage could lead to an incorrect price ranking.",
+      "evidence_ids": [
+        "E001",
+        "E002"
+      ]
+    }
+  ],
+  "research_gaps": [
+    "What are the delivery fees?",
+    "Confirm pricing for DemoKitchen.",
+    "Missing evidence for place.",
+    "Missing evidence for promotion.",
+    "Missing evidence for physical evidence."
+  ],
+  "citations": [
+    {
+      "evidence_id": "E001",
+      "question": "What does SampleBox offer?",
+      "quote": "SampleBox delivers vegetarian lunches for USD 12 per meal through its website.",
+      "source_url": "https://samplebox.invalid/menu",
+      "publisher_domain": "samplebox.invalid",
+      "retrieved_at": "2026-01-01T12:00:00Z"
+    },
+    {
+      "evidence_id": "E002",
+      "question": "What does DemoKitchen offer?",
+      "quote": "DemoKitchen offers office catering with online booking and a dedicated coordinator.",
+      "source_url": "https://demokitchen.invalid/services",
+      "publisher_domain": "demokitchen.invalid",
+      "retrieved_at": "2026-01-01T12:05:00Z"
+    }
+  ]
+}
