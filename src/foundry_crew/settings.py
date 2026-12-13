@@ -54,3 +54,8 @@ def ollama_settings() -> tuple[str, str]:
     if not model or model.lower().endswith(("-cloud", ":cloud")):
         raise ValueError("TEST requires a local Ollama model.")
     return model, endpoint if url.path else endpoint + "/v1"
+
+
+def search_key() -> str:
+    load_dotenv(Path.cwd() / ".env")
+    return os.getenv("SERPAPI_API_KEY", "").strip()

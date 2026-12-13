@@ -1,0 +1,21 @@
+{
+  "findings": [
+    {
+      "evidence_id": "E001",
+      "question": "What does SampleBox offer?",
+      "quote": "SampleBox delivers vegetarian lunches for USD 12 per meal through its website.",
+      "source_url": "https://samplebox.invalid/menu",
+      "publisher_domain": "samplebox.invalid",
+      "retrieved_at": "2026-01-01T12:00:00Z"
+    },
+    {
+      "evidence_id": "E002",
+      "question": "What does DemoKitchen offer?",
+      "quote": "DemoKitchen offers office catering with online booking and a dedicated coordinator.",
+      "source_url": "https://demokitchen.invalid/services",
+      "publisher_domain": "demokitchen.invalid",
+      "retrieved_at": "2026-01-01T12:05:00Z"
+    }
+  ],
+  "unanswered_questions": ["What are the delivery fees?"]
+}

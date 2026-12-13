@@ -90,3 +90,114 @@ Example of a passing result, with wording shortened for clarity:
 **Failure checks.** A blank brief exits with code 2 before inference. A model or output failure exits with code 1. Check connectivity and confirm the selected model supports structured JSON responses. Run `uv run python -m unittest discover -s tests -p test_planner.py -v` for offline checks.
 
 **DEV.** Replace `--env TEST` with `--env DEV` to select the Head Planner's Foundry deployment. Press Enter to cancel (exit 2). Only enter `y` if sending the brief and incurring inference charges are approved. No other agent runs.
+
+## 5. Validate the Research Agent
+
+### Offline tests
+
+Run `uv run python -m unittest discover -s tests -p test_research.py -v`.
+The SerpAPI test mocks HTTPS and checks the query, organic links and API errors.
+The MCP test calls the real in-memory server with a mocked page fetch.
+Tests must pass without network access, credentials or inference. They also
+check missing evidence, unsupported quotes and cancelled approvals.
+
+### Independent integration checks
+
+These commands do not load a model or run an agent. Run them separately.
+
+```powershell
+uv run python -m foundry_crew.research_tools --mcp https://www.python.org/about/
+uv run python -m foundry_crew.research_tools --serpapi "site:python.org about Python"
+```
+
+MCP passes when its local server returns a positive character count over the
+in-memory connection. Check that the page is public HTML if the count is zero.
+The second command needs a local `SERPAPI_API_KEY`. Press Enter to decline,
+or approve one paid search with `y` only if authorized. A positive organic link
+count validates discovery only. No search result is treated as a citation.
+Both checks exit 0 on success, 1 on empty results or request failure, and 2
+on cancellation or missing required arguments or key.
+
+### Direct page check with local Ollama
+
+Save the following small input as UTF-8 `plan.json`. It follows the Head Planner
+schema. The second question deliberately asks for information outside the page.
+
+```json
+{
+  "target_market": "Documentation authors",
+  "constraints": [],
+  "research_objectives": ["Identify the purpose of the domain"],
+  "questions": ["What is this domain for?", "What is the monthly price of an office lunch?"]
+}
+```
+
+Run this one-off public page check with Ollama running.
+
+```powershell
+uv run python -m foundry_crew.research --plan plan.json --source https://example.org/ --env TEST
+```
+
+Expect one finding for the domain's purpose and the lunch question in
+`unanswered_questions`. Verify the quote against the page. Each finding must
+have a unique evidence ID within the report, original question, excerpt, source URL,
+publisher domain and UTC retrieval timestamp. The date records the fetch time,
+not the page publication date. Reject any unrelated excerpt even when it matches
+the source text exactly.
+
+### Search and DEV checks
+
+Use a reviewed single-question business plan and an approved publisher.
+Set `SERPAPI_API_KEY` locally. Run the following command with the chosen hostname.
+
+```powershell
+uv run python -m foundry_crew.research --plan plan.json --domain www.python.org --env TEST
+```
+
+Press Enter to decline. Expect exit code 2 and no request. Only approve with
+`y` if search charges and disclosure of the market and question are authorized.
+For a live pass, verify the result comes from the approved host and the
+evidence appears on its original page. Search snippets alone never qualify.
+To check DEV separately, use direct page mode with `--env DEV` and decline
+the Foundry prompt unless paid inference is authorized.
+
+### Limits and troubleshooting
+
+- Exit 0 means at least one finding. Check for gaps even after success. Exit 1 means no verified excerpts or a runtime error. Exit 2 indicates invalid input or cancellation.
+- Use an exact public HTTPS host with no credentials, query or fragment. Redirects, private addresses, PDFs and JavaScript-rendered content are unsupported.
+- Search tries up to two approved links per question and uses the first passage that passes the evidence checks across those pages. Only the first 6,000 normalized characters are considered. Check the source directly if evidence is missing.
+- The model selects a numbered sentence. A keyword overlap check can miss synonyms or accept irrelevant text. Human review is required. Unanswered questions do not prove the information is unavailable.
+- If search fails, check the key and quota privately. Check model connectivity for inference errors. Do not share private plans, keys or full search request URLs.
+
+## 6. Validate the Analyst
+
+The fixture contains fictional businesses and reserved `.invalid` URLs.
+Do not use it as market evidence. No search key or live website is needed.
+
+```powershell
+uv run python -m unittest discover -s tests -p test_analyst.py -v
+uv run python -m foundry_crew.analyst --research tests/fixtures/sample_research.json --env TEST
+```
+
+The first command mocks model output. The second runs local Ollama.
+Check the JSON against the original file.
+
+| Check | Expected result |
+|---|---|
+| Comparisons | SampleBox and DemoKitchen appear once each, with their original offer excerpts. |
+| Pricing | E001 shows USD 12 per meal. E002 has a null price. Do not rank prices without matching units and terms. |
+| Marketing mix | The 4Ps cover product, price, place and promotion. The 7Ps add people, process and physical evidence. Unsupported dimensions stay empty. |
+| SWOT | Review strengths, weaknesses, opportunities and threats for the documented offers. Treat proposed opportunities and risks as hypotheses. |
+| Traceability | Each cited ID resolves to an original quote, URL, publisher domain and retrieval timestamp. The delivery fee question remains in research gaps. |
+
+The model extracts up to 12 candidate offers per run. The report keeps exact
+source phrases and builds the SWOT review from those fields. Matching text
+alone cannot prove that a price belongs to a specific product or represents
+its full cost. Review assignments, coverage and units before using the report.
+An empty findings list produces gaps without inference.
+
+Exit 0 means the report passed structural checks. Exit 1 indicates a model
+or output failure. Check structured output support and try a smaller file.
+Exit 2 indicates invalid input or a declined DEV request. Check for duplicate
+IDs, missing quotes, invalid HTTPS citations and timestamps without a time zone.
+To verify cancellation, replace TEST with DEV and press Enter at the prompt.

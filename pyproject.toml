@@ -5,7 +5,9 @@ description = "A starter CrewAI crew powered by Microsoft Foundry"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "certifi",
     "crewai>=1.15.52,<2",
+    "mcp>=1.30,<2",
     "openai>=2,<3",
     "pydantic>=2,<3",
     "python-dotenv>=1,<2",

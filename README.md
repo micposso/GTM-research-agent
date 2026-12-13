@@ -2,7 +2,7 @@
 
 Four CrewAI agents support market research and go-to-market planning.
 Agent definitions live in `src/foundry_crew/config/agents.yaml`. The [Head Planner](docs/validation.md#4-run-the-head-planner) accepts a brief and returns a JSON research plan.
-Other tasks remain placeholders. No workflow or external research tools run yet.
+The Research Agent can read a saved plan independently. The Analyst reads saved research findings. Strategy and the full workflow are pending. See the [project checklist](TODO.md).
 
 ## Setup
 
@@ -65,3 +65,37 @@ performs the same live checks as `test-connection`. Both accept TEST or DEV
 and default to TEST. Each result shows the agent, model and status.
 Exit codes are 0 for all connected, 1 for any failed check and 2 for cancellation
 or invalid arguments.
+
+## Run the Research Agent independently
+
+To [check MCP or SerpAPI separately](docs/validation.md#independent-integration-checks), use the standalone tool checks. Neither runs a model.
+
+Save the Head Planner's JSON as a UTF-8 file named `plan.json`. Review the plan
+before sharing any content with an external service. Run one of these commands
+from the repository root with your chosen public URL or publisher hostname.
+
+```powershell
+uv run python -m foundry_crew.research --plan plan.json --source https://www.python.org/about/ --env TEST
+uv run python -m foundry_crew.research --plan plan.json --domain www.python.org --env TEST
+```
+
+- **Direct page** reads one approved page through the bundled in-process MCP server. Choose a page relevant to your questions. This option needs no search key.
+- **Search** requires `SERPAPI_API_KEY` in your local environment. Repeat `--domain` to allow additional exact hostnames. Each unique question can use one paid Google search via SerpAPI. The command asks for approval first, even in TEST.
+- **Model** defaults to local Ollama. Use `--env DEV` for the Research Agent's Foundry deployment. This requires separate approval before sending the plan context and page text.
+
+Inspect the JSON findings and unanswered questions. Review excerpts in context before relying on them. See [research validation](docs/validation.md#5-validate-the-research-agent) for limits and pass criteria.
+
+## Run the Analyst independently
+
+Start Ollama and try the fictional sample first.
+
+```powershell
+uv run python -m foundry_crew.analyst --env TEST --research tests/fixtures/sample_research.json
+```
+
+Replace the sample path with the Research Agent's saved UTF-8 JSON output.
+The Analyst returns JSON with competitor and pricing tables, SWOT, the 4P and
+7P marketing mix, opportunities, risks, research gaps and original citations.
+It performs no searches and runs no other agent. TEST is the default.
+Use `--env DEV` only with approval to send research excerpts to the configured
+Foundry deployment. See [Analyst validation](docs/validation.md#6-validate-the-analyst).

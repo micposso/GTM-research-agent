@@ -1,0 +1,66 @@
+# Market research and GTM project checklist
+
+The capstone requires **two independent implementations**, CrewAI and n8n, evaluated on the same business briefs. A checked item means that specific deliverable or check is complete. See [architecture](docs/architecture.md) and [validation](docs/validation.md).
+
+## Phase I | Requirements and architecture
+
+- [x] Define objectives, requirements, four roles, sequential handoffs and success criteria.
+- [x] Document the workflow in Mermaid and identify open decisions.
+- [ ] Agree on the per-run budget, approved publishers, Google Docs destination and reviewers.
+
+## Phase II | CrewAI foundation
+
+- [x] Set up the Python 3.12 uv project, agent definitions, task placeholders and model configuration.
+- [x] Keep local credentials out of Git and provide example settings.
+
+## Phase III | Execution profiles
+
+- [x] Default to local Ollama TEST and support per-agent Foundry DEV deployments.
+- [x] Verify all four local connections, offline model selection and paid-call approval prompts.
+- [ ] Validate each live Foundry deployment after approval.
+
+## Phase IV | Head Planner
+
+- [x] Convert a brief into validated JSON with objectives, questions, market and constraints.
+- [x] Test the standalone planner with Ollama and document expected output.
+- [ ] Review final evidence and assemble the report once the downstream agents exist.
+
+## Phase V | Research Agent
+
+- [x] Read a saved plan independently and return dated evidence IDs, links, source excerpts and unanswered questions.
+- [x] Implement a local MCP page reader and SerpAPI discovery with explicit spending approval.
+- [x] Test MCP and SerpAPI separately with mocked external responses.
+- [x] Verify a public page through MCP and local Ollama, including an unanswered question.
+- [ ] Validate a live SerpAPI search after configuring the key and approving charges.
+- [ ] Review relevance, citation accuracy and missing answers on representative business briefs.
+
+## Phase VI | Analyst Agent
+
+- [x] Analyze saved research independently with cited comparisons, pricing, SWOT, 4P and 7P.
+- [x] Test the standalone Analyst with synthetic data and local Ollama.
+- [ ] Review analytical quality and pricing comparability on representative business research.
+
+## Remaining CrewAI work
+
+- [ ] Strategy Agent: ideal customer profiles, value proposition, messaging, channels and launch plan.
+- [ ] Connect sequential CrewAI Flows with validated handoffs and human review of gaps.
+- [ ] Retain intermediate JSON, tables, Markdown and timestamped source snapshots where permitted.
+- [ ] Add bounded retries, caching, safe logs, latency and cost tracking, token limits and budget enforcement.
+- [ ] Export a structured Google Doc, verify formatting and links, and offer PDF export.
+- [ ] Run end-to-end tests and capture the CrewAI chatbot demo.
+
+## Independent n8n implementation
+
+- [ ] Prepare the Ubuntu VM with Node.js, n8n, Python and the MCP server.
+- [ ] Expose the research tools over an n8n-compatible MCP transport and verify with curl.
+- [ ] Build trigger, planner, research, analysis, strategy and Docs writer stages with SerpAPI.
+- [ ] Add equivalent monitoring, retries and budget controls. Test each node and export sanitized workflow JSON.
+
+## Acceptance and submission
+
+- [ ] Run mocked tool tests, fixed briefs with expected outputs and repeated trials for both implementations.
+- [ ] Verify at least 90% of questions have linked answers, at least 80% of citations are primary or authoritative, and zero links are broken.
+- [ ] Verify brief-to-draft time under 15 minutes, at least 80% factual consistency and spend within the agreed cap.
+- [ ] Obtain human scores of at least 4/5 for strategy quality using clarity, feasibility and differentiation.
+- [ ] Compare n8n and CrewAI cost, latency and reliability. Document setup, tests, errors, resolutions and results in the README.
+- [ ] Submit the uv project, n8n JSON, sample Google Doc, chatbot screenshots and README after checking for secrets.
