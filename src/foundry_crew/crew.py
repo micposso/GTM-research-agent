@@ -1,35 +1,25 @@
-import argparse
+from pathlib import Path
 
-from crewai import LLM, Agent, Crew, Task
+from crewai import Agent
+import yaml
 
-from .settings import FoundrySettings
+from .models import model_for
+
+
+def create_agents() -> dict[str, Agent]:
+    path = Path(__file__).parent / "config" / "agents.yaml"
+    definitions = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {
+        name: Agent(**details, llm=model_for(name), allow_delegation=False)
+        for name, details in definitions.items()
+    }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Explain a topic with a Foundry-backed crew.")
-    parser.add_argument("topic", nargs="?", default="how a CrewAI crew works")
-    args = parser.parse_args()
     try:
-        settings = FoundrySettings.load()
+        agents = create_agents()
     except ValueError as exc:
-        parser.exit(2, f"{exc}\n")
+        raise SystemExit(str(exc)) from exc
 
-    llm = LLM(
-        model=settings.deployment,
-        custom_openai=True,
-        base_url=settings.base_url,
-        api_key=settings.api_key,
-    )
-    writer = Agent(
-        role="Technical writer",
-        goal="Explain technical topics to someone encountering them for the first time.",
-        backstory="You write short explanations using concrete examples.",
-        llm=llm,
-    )
-    explanation = Task(
-        description="Explain {topic} in plain language and include one example.",
-        expected_output="One short paragraph followed by a concrete example.",
-        agent=writer,
-    )
-    result = Crew(agents=[writer], tasks=[explanation]).kickoff(inputs={"topic": args.topic})
-    print(result.raw)
+    for agent in agents.values():
+        print(agent.role)

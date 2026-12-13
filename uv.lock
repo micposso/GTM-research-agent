@@ -445,6 +445,7 @@ dependencies = [
     { name = "crewai" },
     { name = "openai" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -452,6 +453,7 @@ requires-dist = [
     { name = "crewai", specifier = ">=1.15.52,<2" },
     { name = "openai", specifier = ">=2,<3" },
     { name = "python-dotenv", specifier = ">=1,<2" },
+    { name = "pyyaml", specifier = ">=6,<7" },
 ]
 
 [[package]]

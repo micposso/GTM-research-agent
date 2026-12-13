@@ -1,0 +1,25 @@
+# Placeholders only. No tasks are loaded or executed yet.
+plan_research:
+  agent: head_planner
+  description: Identify the main research questions from the business brief.
+  expected_output: A short list of research questions.
+
+research_market:
+  agent: research_agent
+  description: Gather evidence for the research questions.
+  expected_output: Findings with dated source links and unanswered questions.
+
+analyze_competitors:
+  agent: analyst_agent
+  description: Compare competing offers and prices.
+  expected_output: A comparison table and key market insights.
+
+draft_strategy:
+  agent: strategy_agent
+  description: Propose a launch strategy based on the findings.
+  expected_output: A draft GTM plan with target customers, channels and success measures.
+
+review_report:
+  agent: head_planner
+  description: Review the findings and strategy against the brief.
+  expected_output: A consolidated report draft with citations and open questions.

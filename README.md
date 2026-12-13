@@ -1,17 +1,21 @@
 # Foundry Crew
 
-A one-agent CrewAI project that explains a topic using a Microsoft Foundry chat deployment. Both the crew and the connection check load the same endpoint, deployment name, and resource API key.
+Four CrewAI agents support market research and GTM planning. Their roles live in
+`src/foundry_crew/config/agents.yaml`. Tasks and workflow execution are pending.
 
 ## Setup
 
-From this directory, install the Python 3.12 project with uv and create your local configuration.
+Use Python 3.12 and `uv sync --locked`. Copy `.env.example` to `.env` only if
+you do not already have one. Shell variables take precedence.
 
-```sh
-uv sync
-cp .env.example .env
-```
+Agents use the configured Foundry deployment by default. Set an individual
+override such as `ANALYST_AGENT_MODEL=foundry/analysis` or
+`RESEARCH_AGENT_MODEL=ollama/llama3.2:3b`. Ollama uses its OpenAI-compatible
+endpoint. If all four agents use Ollama, Foundry settings are optional.
 
-Edit `.env` using the values from your Foundry deployment. Set `FOUNDRY_BASE_URL` to the resource's v1 URL, such as `https://my-resource.services.ai.azure.com/openai/v1/`. Set `FOUNDRY_MODEL_DEPLOYMENT` to the deployment name and `FOUNDRY_API_KEY` to the resource key. Choose a deployment that supports Chat Completions. Exported environment variables take precedence over `.env`. [Microsoft Foundry v1 API documentation](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle?tabs=key)
+## List the agents
+
+`uv run run_crew` creates the agents and prints their roles without running tasks.
 
 ## Test the connection
 
@@ -20,11 +24,3 @@ uv run test-connection
 ```
 
 The check sends one short chat request and exits with status 0 when the deployment returns text. Status 2 indicates a configuration error. Status 1 indicates a failed request or empty reply.
-
-## Run the crew
-
-```sh
-uv run run_crew "how solar panels generate electricity"
-```
-
-The topic is optional. Customize the agent and task in `src/foundry_crew/crew.py`.

@@ -33,3 +33,15 @@ class FoundrySettings:
         ):
             raise ValueError("Set FOUNDRY_BASE_URL to your HTTPS Foundry URL ending in /openai/v1/.")
         return cls(base_url + "/", values["FOUNDRY_MODEL_DEPLOYMENT"], values["FOUNDRY_API_KEY"])
+
+
+def model_selection(agent_name: str) -> tuple[str, str, str]:
+    """Return provider, optional model override and Ollama endpoint."""
+    load_dotenv(Path.cwd() / ".env")
+    key = f"{agent_name.upper()}_MODEL"
+    value = os.getenv(key, "").strip()
+    provider, _, model = value.partition("/")
+    if value and (provider not in {"foundry", "ollama"} or not model.strip()):
+        raise ValueError(f"Set {key} to foundry/<deployment> or ollama/<model>.")
+    endpoint = os.getenv("OLLAMA_BASE_URL", "").strip() or "http://localhost:11434/v1"
+    return provider or "foundry", model.strip(), endpoint
