@@ -40,6 +40,28 @@ class StrategyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             StrategyInput(brief="Pilot", analysis=self.report)
 
+    @patch("foundry_crew.strategy.generate_draft")
+    def test_retry_feedback(self, generate) -> None:
+        data = StrategyInput(brief="$10 direct outreach only", analysis=self.report)
+        invalid = self.draft.model_copy(deep=True)
+        invalid.launch_plan[0].planned_spend = "$11"
+        generate.side_effect = [invalid, self.draft]
+        with patch("sys.stderr", io.StringIO()):
+            result = strategize(data)
+        self.assertEqual(result.launch_plan, self.draft.launch_plan)
+        self.assertEqual(generate.call_count, 2)
+        self.assertIn("exceeds", generate.call_args.args[2])
+
+    @patch("foundry_crew.strategy.generate_draft")
+    def test_retry_limit_withholds_invalid_output(self, generate) -> None:
+        generate.return_value = self.draft
+        args = ["strategy", "--analysis", str(SAMPLE), "--brief", "partnerships only"]
+        with (patch("sys.argv", args), patch("sys.stderr", io.StringIO()),
+              patch("sys.stdout", io.StringIO()) as output):
+            self.assertEqual(main(), 1)
+            self.assertEqual(output.getvalue(), "")
+            self.assertEqual(generate.call_count, 3)
+
     def test_unknown_citation(self) -> None:
         self.draft.evidence_ids = ["unknown"]
         with patch("foundry_crew.strategy.generate_draft", return_value=self.draft):

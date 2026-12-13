@@ -46,6 +46,12 @@ The capstone requires **two independent implementations**, CrewAI and n8n, evalu
 - [x] Run offline tests and verify structured output with synthetic analysis and local Ollama.
 - [ ] Review feasibility, differentiation, evidence and adherence to constraints on representative briefs.
 
+## Phase VII-B | Strategy guardrails
+
+- [x] Check declared USD spend, week or month coverage and supported channels.
+- [x] Reject invalid drafts, bound retries and repeat three synthetic scenarios locally.
+- [ ] Review actual costs, actions and feasibility on representative briefs.
+
 ## Remaining CrewAI work
 
 - [ ] Connect sequential CrewAI Flows with validated handoffs and human review of gaps.

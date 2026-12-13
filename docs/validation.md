@@ -238,3 +238,40 @@ the 1,800-token limit. Keep constraint adherence open for further work.
 [The reference strategy](../strategy.json) is a manually authored synthetic
 target for the first case, not raw model output. It allocates USD 300 of
 the USD 500 cap. Compare new drafts against it without overwriting it.
+
+### Phase VII-B guardrails
+
+The failures above are the pre-guardrail baseline. To repeat the check in
+PowerShell, use the synthetic report and inspect stderr for rejected attempts.
+
+```powershell
+foreach ($limits in @(
+    '$500 maximum over four weeks, direct outreach only.',
+    '$10,000 maximum over three months, paid advertising.',
+    '$0 advertising budget, partnerships only.'
+)) {
+    uv run python -m foundry_crew.strategy --analysis analysis.json --brief "Launch vegetarian office lunch delivery in Boston. Marketing constraints: $limits"
+}
+```
+
+In one local llama3.2:1b run, direct outreach declared USD 0 across weeks
+1-4 after retrying for missing weeks 3 and 4. Paid advertising declared
+USD 8,000 over months 1-3. Partnerships declared USD 0. Results vary.
+
+Use a single dollar or USD amount in the brief. Any such amount is treated
+as the total incremental cap, including a zero advertising budget. Omit
+product prices. Use one duration in weeks or months (digits or words one
+through twelve) and one of the three channel phrases above. A channel phrase
+is treated as exclusive. Matching is literal, so avoid negations or examples.
+Missing or unrecognized constraints may go unchecked. Days, other currencies
+and multiple allowed channel families are outside this parser's scope.
+
+Timing ranges may overlap but must cover the window without gaps. Paid
+advertising requires positive total spend. Channel checks use a label list
+and limited paid-ad keywords. Review prose for contradictions and unpriced
+costs such as free trials. IDs verify source membership, not claim accuracy.
+
+A structured draft with invalid limits or evidence IDs triggers at most two
+regenerations. Diagnostics go to stderr. Exhaustion returns 1 without JSON.
+Provider and schema errors stop immediately. DEV approval covers all three
+drafts. No live Foundry calls were used for this check.

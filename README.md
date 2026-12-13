@@ -116,4 +116,6 @@ Foundry for a paid call. See [strategy validation](docs/validation.md#7-validate
 
 See the [manually authored example](strategy.json) and [constraint review](docs/validation.md#synthetic-constraint-review).
 Review spending, timing, and channel choices before using a generated plan.
-The current model can exceed budget limits even when the JSON validates.
+The Strategy Agent checks declared spend, timing and channel fields for
+[supported brief formats](docs/validation.md#phase-vii-b-guardrails).
+It can request two corrections. DEV approval covers up to three paid drafts.

@@ -11,6 +11,7 @@ import yaml
 
 from .analyst import Analysis, Record, ResearchInput
 from .crew import agent_definitions
+from .guardrails import Limits
 from .models import DEFAULT_ENV, PROFILES, model_for
 from .research import Finding
 
@@ -21,6 +22,7 @@ class StrategyInput(Record):
 
     @model_validator(mode="after")
     def check_evidence(self) -> "StrategyInput":
+        Limits.from_brief(self.brief)
         data = self.analysis
         ResearchInput(findings=data.citations, unanswered_questions=data.research_gaps)
         quotes = {item.evidence_id: item.quote for item in data.citations}
@@ -66,7 +68,7 @@ class Strategy(StrategyDraft):
     citations: list[Finding]
 
 
-def generate_draft(data: StrategyInput, env: str) -> StrategyDraft:
+def generate_draft(data: StrategyInput, env: str, feedback: str = "") -> StrategyDraft:
     from crewai import Agent, Task
 
     path = Path(__file__).parent / "config" / "tasks.yaml"
@@ -82,20 +84,35 @@ def generate_draft(data: StrategyInput, env: str) -> StrategyDraft:
         "citations", "four_ps", "seven_ps", "swot"
     }})
     description = spec["description"] + "\n" + context + "\nBusiness brief: " + data.brief
+    description += "\n" + Limits.from_brief(data.brief).instructions() + "\n" + feedback
     task = Task(agent=agent, description=description,
                 expected_output=spec["expected_output"], response_model=StrategyDraft)
     return StrategyDraft.model_validate_json(task.execute_sync().raw)
 
 
 def strategize(data: StrategyInput, env: str = DEFAULT_ENV) -> Strategy:
-    draft = generate_draft(data, env)
+    limits = Limits.from_brief(data.brief)
     sources = {item.evidence_id: item for item in data.analysis.citations}
-    ids = list(dict.fromkeys(draft.evidence_ids))
-    if set(ids) - sources.keys():
-        raise ValueError("Unknown strategy source.")
+    feedback = ""
+    for attempt in range(3):
+        draft = generate_draft(data, env, feedback) if attempt else generate_draft(data, env)
+        ids = list(dict.fromkeys(draft.evidence_ids))
+        errors = limits.errors(draft.launch_plan)
+        if set(ids) - sources.keys():
+            errors.append("Unknown strategy source.")
+        if not errors:
+            break
+        feedback = f"Revise attempt {attempt + 1}: " + " ".join(errors)
+        print(f"Attempt {attempt + 1} rejected: {' '.join(errors)}", file=sys.stderr)
+    else:
+        raise GuardrailError(feedback)
     return Strategy(**draft.model_dump(exclude={"evidence_ids"}), evidence_ids=ids,
                     brief=data.brief, research_gaps=data.analysis.research_gaps,
                     citations=[sources[key] for key in ids])
+
+
+class GuardrailError(ValueError):
+    """No acceptable draft within the attempt limit."""
 
 
 def main() -> int:
@@ -108,14 +125,17 @@ def main() -> int:
         report = Analysis.model_validate_json(args.analysis.read_text(encoding="utf-8-sig"))
         data = StrategyInput(brief=args.brief, analysis=report)
     except (ValueError, OSError):
-        parser.error("Provide a nonempty brief and Analyst JSON with verified offers.")
+        parser.error("Check analysis and brief. Use one USD cap, duration and channel family.")
     if args.env == "DEV":
-        print("Send brief and analysis to Foundry for paid strategy? [y/N]", file=sys.stderr)
+        print("Allow up to 3 paid Foundry strategy drafts? [y/N]", file=sys.stderr)
         if sys.stdin.readline().strip().lower() not in {"y", "yes"}:
             return 2
     try:
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
             result = strategize(data, args.env)
+    except GuardrailError:
+        print("No valid strategy after three attempts.", file=sys.stderr)
+        return 1
     except Exception:
         print("Strategy failed. Check connectivity, output and evidence IDs.", file=sys.stderr)
         return 1
