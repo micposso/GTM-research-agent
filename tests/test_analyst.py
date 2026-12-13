@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
-from foundry_crew.analyst import Analysis, Draft, Offer, ResearchInput, analyze, main
+from foundry_crew.analyst import Analysis, Draft, Insight, Offer, ResearchInput, analyze, main
 
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample_research.json"
@@ -40,6 +40,16 @@ class AnalystTests(unittest.TestCase):
         self.assertTrue(report.market_opportunities and report.risks)
         self.assertIn(self.data.unanswered_questions[0], report.research_gaps)
         self.assertEqual(Analysis.model_validate_json(report.model_dump_json()), report)
+
+    def test_only_linked_market_findings_survive(self) -> None:
+        supported = Insight(observation="A vegetarian offer exists.", evidence_ids=["E001"])
+        self.draft.return_value = Draft(offers=[], market_findings=[
+            supported, Insight(observation="No source", evidence_ids=[]),
+            Insight(observation="Wrong source", evidence_ids=["missing"]),
+        ])
+        result = analyze(self.data)
+        self.assertEqual(result.market_findings, [supported])
+        self.assertIn("Review unsupported market observations.", result.limitations)
 
     def test_unknown_reference(self) -> None:
         self.first.evidence_id = "unknown"

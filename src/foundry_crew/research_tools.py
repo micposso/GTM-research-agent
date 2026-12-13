@@ -10,6 +10,7 @@ import json
 import socket
 import ssl
 import sys
+from time import perf_counter
 from urllib.parse import urlencode, urlsplit
 
 import certifi
@@ -17,6 +18,7 @@ from mcp import ClientSession
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
 
+from .metrics import current
 from .settings import search_key
 
 
@@ -57,19 +59,25 @@ class PageText(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
-        self.hidden = False
+        self.hidden = 0
+        self.skip = {"script", "style", "noscript", "title", "nav", "footer", "svg"}
+        self.blocks = {"p", "li", "tr", "article", "section", "h1", "h2", "h3", "br"}
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
-        if tag in {"script", "style", "noscript", "title"}:
-            self.hidden = True
+        if tag in self.skip:
+            self.hidden += 1
+        elif tag in self.blocks and not self.hidden:
+            self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"script", "style", "noscript", "title"}:
-            self.hidden = False
+        if tag in self.skip:
+            self.hidden = max(0, self.hidden - 1)
+        elif tag in self.blocks and not self.hidden:
+            self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
         if not self.hidden:
-            self.parts.append(data)
+            self.parts.append(" ".join(data.split()))
 
 
 def fetch_page(url: str) -> str:
@@ -87,7 +95,8 @@ def fetch_page(url: str) -> str:
         parser.feed(response.read(500_000).decode(
             response.headers.get_content_charset() or "utf-8", errors="replace"
         ))
-        return " ".join(" ".join(parser.parts).split())[:6000]
+        rows = (" ".join(row.split()) for row in " ".join(parser.parts).splitlines())
+        return "\n".join(row for row in rows if row)[:60000]
 
 
 def page_server(hosts: set[str]) -> FastMCP:
@@ -115,7 +124,11 @@ async def read_page(client: ClientSession, url: str) -> str:
 
 def approve(message: str) -> bool:
     print(message + " [y/N]", file=sys.stderr)
-    return sys.stdin.readline().strip().lower() in {"y", "yes"}
+    start = perf_counter()
+    answer = sys.stdin.readline().strip().lower()
+    if stage := current.get():
+        stage.approval_seconds += perf_counter() - start
+    return answer in {"y", "yes"}
 
 
 async def check_mcp(url: str) -> int:

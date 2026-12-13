@@ -83,6 +83,13 @@ class DiscoveryTests(unittest.TestCase):
             key.assert_not_called()
         self.session.assert_not_called()
 
+    def test_no_prompts_on_unattended_retry(self) -> None:
+        self.client.call_tool.return_value = response(self.url)
+        pages = asyncio.run(collect_mcp(self.plan, Path("server"), 1,
+                                        self.plan.questions, approvals=False))
+        self.approve.assert_not_called()
+        self.assertIn(self.plan.questions[0], pages)
+
     def test_decline_hosts(self) -> None:
         self.approve.side_effect = [True, False]
         self.client.call_tool.return_value = response(self.url)

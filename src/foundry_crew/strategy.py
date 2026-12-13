@@ -26,8 +26,8 @@ class StrategyInput(Record):
         data = self.analysis
         ResearchInput(findings=data.citations, unanswered_questions=data.research_gaps)
         sources = {item.evidence_id: item for item in data.citations}
-        if not data.competitor_comparison:
-            raise ValueError("At least one documented offer is required.")
+        if not sources:
+            raise ValueError("At least one sourced finding is required.")
         for row in data.competitor_comparison:
             source = sources.get(row.evidence_id)
             if (not source or row.offer != source.quote
@@ -38,7 +38,7 @@ class StrategyInput(Record):
             if (not source or not source.supports_name(price.competitor)
                     or (price.price_terms is not None and price.price_terms not in source.quote)):
                 raise ValueError("Unverified price.")
-        for item in data.market_opportunities + data.risks:
+        for item in data.market_findings + data.market_opportunities + data.risks:
             if not item.evidence_ids or set(item.evidence_ids) - sources.keys():
                 raise ValueError("Unknown insight source.")
         return self
@@ -64,6 +64,7 @@ class StrategyDraft(Record, str_min_length=1):
 
 
 class Strategy(StrategyDraft):
+    provisional: bool = False
     brief: str
     research_gaps: list[str]
     citations: list[Finding]
@@ -82,7 +83,8 @@ def generate_draft(data: StrategyInput, env: str, feedback: str = "") -> Strateg
     agent = Agent(**agent_definitions()[name], llm=llm, allow_delegation=False,
                   max_retry_limit=0, max_iter=1)
     context = data.model_dump_json(exclude={"analysis": {
-        "citations", "four_ps", "seven_ps", "swot"
+        "citations": {"__all__": {"source_url", "retrieved_at"}},
+        "four_ps": True, "seven_ps": True, "swot": True,
     }})
     description = spec["description"] + "\n" + context + "\nBusiness brief: " + data.brief
     description += "\n" + Limits.from_brief(data.brief).instructions() + "\n" + feedback
@@ -107,8 +109,9 @@ def strategize(data: StrategyInput, env: str = DEFAULT_ENV) -> Strategy:
         print(f"Attempt {attempt + 1} rejected: {' '.join(errors)}", file=sys.stderr)
     else:
         raise GuardrailError(feedback)
+    gaps = data.analysis.limitations
     return Strategy(**draft.model_dump(exclude={"evidence_ids"}), evidence_ids=ids,
-                    brief=data.brief, research_gaps=data.analysis.research_gaps,
+                    brief=data.brief, research_gaps=gaps, provisional=bool(gaps),
                     citations=[sources[key] for key in ids])
 
 

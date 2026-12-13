@@ -29,6 +29,10 @@ class ResearchInput(Findings):
                     or item.retrieved_at.tzinfo is None):
                 raise ValueError("Invalid evidence")
             seen.add(item.evidence_id)
+            if item.organization is not None and (
+                not item.organization.strip() or item.organization not in item.quote
+            ):
+                raise ValueError("Organization missing from excerpt.")
         return self
 
 
@@ -48,13 +52,14 @@ class Offer(Record):
     physical_evidence: str
 
 
-class Draft(Record):
-    offers: list[Offer] = Field(max_length=12)
-
-
 class Insight(Record):
     observation: str
     evidence_ids: list[str]
+
+
+class Draft(Record):
+    offers: list[Offer] = Field(max_length=12)
+    market_findings: list[Insight] = Field(default_factory=list, max_length=12)
 
 
 class SWOT(Record):
@@ -90,6 +95,7 @@ class Price(Record):
 
 
 class Analysis(Record):
+    market_findings: list[Insight] = Field(default_factory=list)
     competitor_comparison: list[Comparison]
     pricing_matrix: list[Price]
     swot: SWOT
@@ -99,6 +105,14 @@ class Analysis(Record):
     risks: list[Insight]
     research_gaps: list[str]
     citations: list[Finding]
+
+    @property
+    def limitations(self) -> list[str]:
+        gaps = list(self.research_gaps)
+        no_offers = "No verified competitor offers available."
+        if not self.competitor_comparison and no_offers not in gaps:
+            gaps.append(no_offers)
+        return gaps
 
 
 def generate_draft(data: ResearchInput, env: str) -> Draft:
@@ -122,15 +136,23 @@ def generate_draft(data: ResearchInput, env: str) -> Draft:
 
 
 def analyze(data: ResearchInput, env: str = DEFAULT_ENV) -> Analysis:
-    sources = {item.evidence_id: item for item in data.findings}
+    sources = {item.evidence_id: item for item in data.findings if not item.organization}
     gaps = list(data.unanswered_questions)
     comparisons = []
     prices = []
     swot = SWOT(**{key: [] for key in SWOT.model_fields})
     mix = SevenPs(**{key: [] for key in SevenPs.model_fields})
     seen = set()
-    offers = generate_draft(data, env).offers if sources else []
-    for row in offers:
+    offer_data = data.model_copy(update={"findings": list(sources.values())})
+    draft = generate_draft(offer_data, env) if sources else Draft(offers=[])
+    findings = []
+    for insight in draft.market_findings:
+        if (insight.observation and insight.evidence_ids
+                and set(insight.evidence_ids) <= sources.keys()):
+            findings.append(insight)
+        else:
+            gaps.append("Review unsupported market observations.")
+    for row in draft.offers:
         source = sources.get(row.evidence_id)
         if not source or not source.supports_name(row.competitor):
             gaps.append("Verify competitor names against the supplied sources.")
@@ -187,8 +209,10 @@ def analyze(data: ResearchInput, env: str = DEFAULT_ENV) -> Analysis:
         ))
     if len({row.competitor for row in comparisons}) < 2:
         gaps.append("More competitor evidence is needed for a side-by-side comparison.")
-    for missing in sorted(sources.keys() - {row.evidence_id for row in comparisons}):
-        gaps.append(f"Review {missing}: no competitor offer extracted.")
+    covered = {row.evidence_id for row in comparisons}
+    covered.update(key for item in findings for key in item.evidence_ids)
+    for missing in sorted(sources.keys() - covered):
+        gaps.append(f"Review {missing}: no supported observation or offer extracted.")
     if not comparisons:
         gaps.append("No verified competitor offers available.")
     for section in (swot, mix):
@@ -196,6 +220,7 @@ def analyze(data: ResearchInput, env: str = DEFAULT_ENV) -> Analysis:
             if not items:
                 gaps.append(f"Missing evidence for {key.replace('_', ' ')}.")
     return Analysis(
+        market_findings=findings,
         competitor_comparison=comparisons, pricing_matrix=prices, swot=swot,
         four_ps=FourPs(**mix.model_dump(include=set(FourPs.model_fields))),
         seven_ps=mix, market_opportunities=swot.opportunities, risks=swot.threats,

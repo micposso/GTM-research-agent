@@ -35,28 +35,38 @@ class Limits:
     @classmethod
     def from_brief(cls, brief: str) -> "Limits":
         text = brief.lower()
-        amounts = re.findall(rf"(?:\$\s*|\busd\s*)({AMOUNT})(?!\d|[.,]\d|[a-z])", text)
+        money = rf"(?:\$\s*|\busd\s*)({AMOUNT})(?!\d|[.,]\d|[a-z])"
+        amounts = re.findall(money, text)
         if len(amounts) != len(re.findall(r"\$|\busd\b", text)):
             raise ValueError("Invalid USD amount.")
-        if re.search(r"\bzero (?:advertising|marketing) budget\b", text):
-            amounts.append("0")
+        # A labeled spend cap takes precedence over revenue and capital figures.
+        label = r"\b(?:marketing|advertising) budget\b"
+        caps = re.findall(rf"{money}\s+{label}", text)
+        caps += re.findall(rf"{label}\s*(?:of|is|:)?\s*{money}", text)
+        if re.search(rf"\bzero {label}", text):
+            caps.append("0")
+        if caps:
+            amounts = caps
         if len(amounts) > 1:
-            raise ValueError("Specify one USD cap.")
+            raise ValueError("Label one spending limit, for example '$5,000 marketing budget'.")
         budget = Decimal(amounts[0].replace(",", "")) if amounts else None
-        durations = re.findall(
-            rf"\b(\d+|{'|'.join(WORDS)})[ -]+(week|month)s?\b", text
-        )
+        duration = rf"\b(\d+|{'|'.join(WORDS)})[ -]+(day|week|month)s?\b"
+        windows = re.findall(rf"{duration}\s+(?:execution|launch|marketing|gtm) plan\b", text)
+        windows += re.findall(rf"{label}\s+for (?:the )?(?:first )?{duration}", text)
+        durations = {(int(n) if n.isdigit() else WORDS.index(n), unit)
+                     for n, unit in (windows or re.findall(duration, text))}
         if len(durations) > 1:
-            raise ValueError("Specify one launch duration.")
+            raise ValueError("Specify one launch duration, for example '90-day execution plan'.")
         periods, unit = None, ""
         if durations:
-            number, unit = durations[0]
-            periods = int(number) if number.isdigit() else WORDS.index(number)
+            periods, unit = durations.pop()
             if not 1 <= periods <= 365:
                 raise ValueError("Invalid duration.")
         if re.search(r"\b(?:no|avoid|without|exclude)\s+(?:paid advertising|direct outreach|partnerships)\b", text):
             raise ValueError("Specify the permitted channel instead.")
-        channels = [name for name in CHANNELS if name in text]
+        # A partnership target is a business objective, not a channel restriction.
+        channel_text = re.sub(r"\bpartnerships\s+with\b", "", text)
+        channels = [name for name in CHANNELS if name in channel_text]
         if len(channels) > 1:
             raise ValueError("Specify one channel family.")
         return cls(budget, periods, unit, channels[0] if channels else "")

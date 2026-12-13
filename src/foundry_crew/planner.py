@@ -20,6 +20,7 @@ class ResearchPlan(BaseModel):
     constraints: list[str] = Field(description="All stated limits including exclusions")
     research_objectives: list[str] = Field(min_length=1)
     questions: list[str] = Field(min_length=1)
+    search_queries: list[str] = Field(default_factory=list)
 
 
 def generate_plan(brief: str, env: str = DEFAULT_ENV) -> ResearchPlan:

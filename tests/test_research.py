@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from foundry_crew.planner import ResearchPlan
-from foundry_crew.research import collect, main, research
+from foundry_crew.research import Passage, collect, main, research
 from foundry_crew.research_tools import allowed, search
 
 
@@ -34,14 +34,14 @@ class ResearchTests(unittest.TestCase):
     def test_mcp_and_provenance(self, fetch) -> None:
         pages = asyncio.run(collect(self.plan, self.hosts, self.url, ""))
         fetch.assert_called_once_with(self.url)
-        with patch("foundry_crew.research.select_quote", return_value="Sample label."):
+        with patch("foundry_crew.research.select_quote", return_value=Passage(sentence_ids=[1], organizations=[])):
             report = research(self.plan, pages, "TEST")
         self.assertEqual(report.unanswered_questions, self.plan.questions[1:])
         finding, = report.findings
         self.assertEqual((finding.evidence_id, finding.source_url), ("E001", self.url))
         self.assertEqual(finding.quote, "Sample label.")
         self.assertIsNotNone(finding.retrieved_at.tzinfo)
-        with patch("foundry_crew.research.select_quote", return_value="Unsupported label."):
+        with patch("foundry_crew.research.select_quote", return_value=Passage(sentence_ids=[999], organizations=[])):
             self.assertFalse(research(self.plan, pages, "TEST").findings)
 
     @patch("foundry_crew.research.search", return_value=[])
@@ -71,7 +71,7 @@ class ResearchTests(unittest.TestCase):
         second = self.url + "/second"
         search_mock.return_value = [self.url, self.url, second]
         fetch.side_effect = ["Unrelated.", "Sample label."]
-        select.side_effect = ["", "Sample label.", "", ""]
+        select.side_effect = [Passage(sentence_ids=ids, organizations=[]) for ids in ([], [1], [], [])]
         pages = asyncio.run(collect(self.plan, self.hosts, None, "dummy"))
         report = research(self.plan, pages, "DEV")
         self.assertEqual(fetch.call_count, 2)

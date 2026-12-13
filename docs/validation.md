@@ -165,7 +165,7 @@ the Foundry prompt unless paid inference is authorized.
 
 - Exit 0 means at least one finding. Check for gaps even after success. Exit 1 means no verified excerpts or a runtime error. Exit 2 indicates invalid input or cancellation.
 - Use an exact public HTTPS host with no credentials, query or fragment. Redirects, private addresses, PDFs and JavaScript-rendered content are unsupported.
-- Search tries up to two approved links per question and uses the first passage that passes the evidence checks across those pages. Only the first 6,000 normalized characters are considered. Check the source directly if evidence is missing.
+- Search tries up to five approved HTML pages per question. The reader normalizes up to 60,000 characters and ranks passages within a smaller model input budget. It retains up to three regular excerpts or a directory of source-backed candidate names. Verify the original sources before using the results.
 - The model selects a numbered sentence. A keyword overlap check can miss synonyms or accept irrelevant text. Human review is required. Unanswered questions do not prove the information is unavailable.
 - If search fails, check the key and quota privately. Check model connectivity for inference errors. Do not share private plans, keys or full search request URLs.
 
@@ -258,13 +258,14 @@ In one local llama3.2:1b run, direct outreach declared USD 0 across weeks
 1-4 after retrying for missing weeks 3 and 4. Paid advertising declared
 USD 8,000 over months 1-3. Partnerships declared USD 0. Results vary.
 
-Use a single dollar or USD amount in the brief. Any such amount is treated
-as the total incremental cap, including a zero advertising budget. Omit
-product prices. Use one duration in weeks or months (digits or words one
-through twelve) and one of the three channel phrases above. A channel phrase
-is treated as exclusive. Matching is literal, so avoid negations or examples.
-Missing or unrecognized constraints may go unchecked. Days, other currencies
-and multiple allowed channel families are outside this parser's scope.
+When mentioning revenue or startup capital, label the spending cap explicitly,
+for example "$5,000 marketing budget for the first 90 days". A labeled
+marketing or advertising budget takes priority over other dollar figures.
+Otherwise a single USD amount is treated as the cap. Use a phrase such as
+"90-day execution plan" to distinguish the launch window from longer-term
+goals. Days, weeks and months are supported. The three channel phrases above
+are exclusive, except that "partnerships with" can describe a business goal.
+Matching is literal. Unrecognized constraints may go unchecked.
 
 Timing ranges may overlap but must cover the window without gaps. Paid
 advertising requires positive total spend. Channel checks use a label list
@@ -287,22 +288,25 @@ uv run python -m unittest discover -s tests -p test_workflow.py -v
 ```
 
 For a live check, follow the [workflow example](../README.md#run-the-four-agent-workflow)
-with a real publisher URL. Check the unique directory printed to stderr.
+with a real publisher URL. Add `--approvals` for the interactive checks below.
+Without this flag, the workflow runs without confirmation after receiving
+the brief. DEV and search can incur charges. Check the directory printed to stderr.
 
 1. Compare plan.json with the original brief. In search mode inspect the
    market and questions before approving the stated search count.
 2. Verify research.json excerpts against the page. With no findings the
    flow stops here. A single page may leave many questions unanswered.
 3. Inspect analysis.json for verified offers, citations and missing data.
-   Without verified offers the flow stops. For gaps, Enter declines and
-   keeps completed files. Type yes only if the remaining evidence suffices.
+   Without verified offers, sourced research can still support a provisional
+   pilot. With approvals enabled, Enter declines and keeps completed files.
 4. Check strategy.json against the original constraints and match its
    citations back to research.json. Standard output carries the final JSON.
 
 Exit 0 indicates a strategy draft, 1 indicates insufficient evidence or a
 failed stage, and 2 indicates invalid arguments or declined approval.
 Rerunning starts a new directory. Saved reports may contain sensitive
-business information. The final Head Planner review and export remain pending.
+business information. Check report.html and report.md even on a stopped run.
+Google export needs an explicit output flag and a generated strategy.
 
 ### Live diagnostic, December 13, 2026
 
@@ -390,3 +394,28 @@ assignment's curl or n8n checks.
 
 The run IDs refer to local ignored files. Include sanitized results and
 verified artifact links in the final submission.
+
+### Paired model trials
+
+December 13, 2026. The two DEV runs used external SearchApi.io MCP search
+and the same brief without supplied URLs. Only the Planner and Research
+Agent executed model calls. Both runs stopped before analysis because
+research returned no verified evidence.
+
+> Develop a go-to-market strategy for a vegetarian office lunch delivery service targeting office managers in Boston, Massachusetts. Identify three local competitors, compare their pricing, minimum orders and delivery requirements. Develop a four-week launch strategy with a maximum marketing budget of $500 using direct outreach only. Use up to five concise, search-friendly research questions targeting published catering menus with per-person prices, minimums and delivery terms. Seek distinct sellers.
+
+| Run | Planner and research | Searches | Model calls | Input / output tokens | Active / elapsed seconds | Estimated LLM USD | Linked answers |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| gtm-5btoockh | GPT-5.5 | 5 | 5 | 4,363 / 1,144 | 30.71 / 50.97 | 0.056135 | 0/5 |
+| gtm-ptrd43ke | GPT-5 mini | 5 | 4 | 5,968 / 4,367 | 53.96 / 66.79 | 0.010226 | 0/5 |
+
+Both configurations assigned GPT-5.5 to analysis and strategy. Neither
+generated a comparison or strategy. The two planners produced different
+questions and retrieved different sources. The cost difference reflects
+partial runs with different workloads. It cannot establish the cheaper
+complete workflow or isolate model quality. Stage metrics are local under
+runs/. More granular page and selection counters were added after these runs.
+
+Before repeating paid trials, test source extraction on fixed page text
+with known prices, minimums and delivery terms. Compare both models on
+the same questions and pages to isolate extraction quality.

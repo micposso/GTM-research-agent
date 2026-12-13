@@ -10,6 +10,26 @@ def step(cost: str, timing: str, channel: str = "Email") -> LaunchStep:
 
 
 class GuardrailTests(unittest.TestCase):
+    def test_marketing_window_and_cap_override_financial_goals(self) -> None:
+        limits = Limits.from_brief(
+            "Establish partnerships with 10 agencies and generate $15,000 in monthly "
+            "recurring revenue within six months. $10,000 in initial startup capital, "
+            "including a $5,000 marketing budget for the first 90 days. "
+            "Recommend channels and a 90-day execution plan."
+        )
+        self.assertEqual(limits, Limits(5000, 90, "day", ""))
+        steps = [step("$2,000", "Days 1-30"), step("$3,000", "Days 31-90", "Phone")]
+        self.assertFalse(limits.errors(steps))
+        steps[1].planned_spend = "$3,001"
+        self.assertTrue(limits.errors(steps))
+        self.assertTrue(limits.errors([step("$500", "Days 1-89")]))
+
+    def test_conflicting_labeled_limits(self) -> None:
+        for text in ("$500 marketing budget and $600 marketing budget",
+                     "90-day launch plan and 60-day execution plan"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                Limits.from_brief(text)
+
     def test_exact_cap_and_overflow(self) -> None:
         limits = Limits.from_brief("$500 maximum over four weeks, direct outreach only.")
         steps = [step("$199.99", "Week 1"), step("USD 300.01", "Weeks 2-4")]

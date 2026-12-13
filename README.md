@@ -4,8 +4,8 @@ Four CrewAI agents support market research and go-to-market planning.
 Agent definitions live in `src/foundry_crew/config/agents.yaml`. The [Head Planner](docs/validation.md#4-run-the-head-planner) accepts a brief and returns a JSON research plan.
 The Research Agent reads a saved plan. The Analyst reads saved research findings.
 The Strategy Agent reads a brief and saved analysis. Run the agents independently
-or together through the sequential CrewAI Flow. Final report assembly and
-Google Docs export are pending. See the [project checklist](TODO.md).
+or together through the sequential CrewAI Flow. Completed runs include local
+reports and support opt-in Google Docs export. See the [project checklist](TODO.md).
 
 ## Capstone submission status
 
@@ -15,7 +15,7 @@ n8n implementations. See the [architecture](docs/architecture.md) and
 
 | Required submission | Evidence in this repository | Work remaining |
 | --- | --- | --- |
-| CrewAI uv project | Python package, pyproject.toml, uv.lock, four agents, Flow, tests | Finish report assembly, tables and Markdown, Docs/PDF export and run metrics |
+| CrewAI uv project | Python package, uv.lock, four agents, Flow, tests, reports and metrics | Validate multi-source research and live Google export |
 | Exported n8n workflow JSON | No export found | Verify Ubuntu setup, connect MCP, execute each node through Docs Writer, remove credentials and export |
 | Sample Google Doc | No document link found | Generate a linked GTM report, check formatting and citations, test the PDF option |
 | CrewAI chatbot screenshots | No screenshots found | Capture a real interaction showing the brief, results and document link |
@@ -42,6 +42,28 @@ the comparison. No n8n measurements are available here yet.
 
 ## Run the four-agent workflow
 
+To enter a brief directly in the terminal with Foundry and external MCP search,
+run the following from the project root after setup.
+
+```powershell
+uv run python -m foundry_crew.workflow --env DEV --mcp-search
+```
+
+Type or paste the brief without blank lines between paragraphs. Press Enter
+twice at the end. The first blank line ends input. **The workflow runs
+unattended by default.** DEV uses paid Foundry inference, and either search
+mode can use paid searches even in TEST. MCP mode reads eligible public
+pages on discovered hosts automatically. Only request Google uploads with
+`--google-doc` or `--pdf` when you intend to send the report to Drive.
+
+Append `--approvals` for confirmation before Foundry, searches, discovered
+hosts, continuing with gaps and requested uploads. Standalone diagnostics
+and individual agent commands retain their own prompts.
+The terminal prints the run directory and local HTML report path.
+You can still pass `--brief` for scripted runs.
+To load a saved UTF-8 brief from Command Prompt or PowerShell, use
+`uv run python -m foundry_crew.workflow --env DEV --mcp-search --brief-file "runs/my brief.txt"`.
+
 After setup, start Ollama and replace the example URL with a relevant public
 HTTPS page containing competitor offers. In PowerShell, use single quotes
 around the brief to preserve dollar amounts.
@@ -58,11 +80,31 @@ name and each quote occur on the page, then keeps the name separately as
 saved reports, as downstream stages do not refetch pages. Search mode
 does not allow a shared seller label.
 For paid search, replace `--source URL` with one or more `--domain publisher.example`
-options. SerpAPI requires a key and separate approval even in TEST.
-DEV requires approval before paid Foundry inference.
+options. SerpAPI requires a key even in TEST.
 
 Each run writes JSON to its own ignored `runs/gtm-*/` directory. Review
-the saved evidence before accepting gaps. See [workflow validation](docs/validation.md#8-validate-the-four-agent-flow).
+the saved evidence before acting on the plan. A strategy with gaps is labeled
+provisional. Without any evidence the run skips strategy and saves a partial
+report. See [workflow validation](docs/validation.md#8-validate-the-four-agent-flow).
+
+### Workflow metrics
+
+`metrics.json` records the outcome, stage durations, model deployment names,
+reported input and output tokens, search attempts and estimated model spend.
+Elapsed time starts at flow construction after initial DEV consent. Active
+time subtracts subsequent approvals. A skipped model has no deployment name.
+Research counts distinguish links selected per query, distinct readable or
+empty pages, missing selections, rejected excerpts and unanswered questions.
+
+Rates in `metrics.py` are USD estimates per million input, cached input
+and output tokens. GPT-5.5 uses 5 / 0.50 / 30 from the
+[OpenAI price reference](https://developers.openai.com/api/docs/models/gpt-5.5).
+GPT-5 mini uses 0.25 / 0.025 / 2 from
+[Microsoft's Global pricing](https://devblogs.microsoft.com/foundry/whats-new-in-azure-ai-foundry-august-2025/).
+Check your Azure billing tier before budgeting. Cached tokens are part of
+input. An unknown DEV rate or missing usage returns a null estimate.
+Search fees and infrastructure are excluded. Tracking does not enforce
+a spending cap. See the [paired trials](docs/validation.md#paired-model-trials).
 
 ## Discover sources using the external search MCP
 
@@ -79,23 +121,74 @@ Check the handshake and tool schema without paying for a search.
 uv run python -m foundry_crew.mcp_client
 ```
 
-Choose one of these examples. Each requires separate approval before
-spending search credits, including when using local Ollama.
+Choose one of these examples. Both can spend search credits even with local Ollama.
 
 ```powershell
 uv run python -m foundry_crew.research --mcp-search --plan plan.json
 uv run python -m foundry_crew.workflow --mcp-search --brief 'Compare boxed lunch catering for Boston office managers. Ask a separate pricing question per competitor. Plan four weeks of direct outreach with a $500 cap.'
 ```
 
-The client previews queries for up to five distinct questions and calls
+The client selects up to five queries by default and calls
 `web_search` once per query with a limit of five results. Extra questions stay
-unanswered. Review the proposed hosts before allowing page reads. Declining
+unanswered. With approvals enabled, review proposed hosts before page reads. Declining
 at this point stops the run but cannot undo searches. The page reader tries
-up to two eligible URLs per question and caches each page within the run.
-The Research Agent keeps at most one verified excerpt per question. Search
+up to five eligible URLs per question and caches each page within a pass.
+The Research Agent retains up to three distinct excerpts per ordinary question.
+Directory questions can return multiple named organizations with source IDs.
+Review their location, eligibility and licensing independently. Search
 snippets are never used as citations. The server is closed after discovery.
 Use `--domain` separately for direct, domain-restricted SerpAPI queries or
 `--source` for a single page without search.
+
+### Search coverage and recovery
+
+Both research commands accept `--search-limit 1` through `--search-limit 25`
+in MCP mode. Directory, competitor, pricing and demographic questions get
+priority. The optional `--retry-searches 2` allows up to two additional
+queries in one additional pass over unresolved questions (default
+zero, maximum five). An incomplete directory remains unresolved. Declining
+the retry keeps initial findings. More pages may increase model charges.
+
+Example for a long interactive brief, with up to 22 initial and two extra searches:
+
+```text
+uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2
+```
+
+Paste your brief and press Enter twice. The workflow then runs unattended.
+Append `--approvals` to the command above if you want human review.
+
+### Write a GTM report
+
+Workflows save `report.md` and `report.html` beside the JSON. Runs that stop
+before strategy generation keep a local partial report with available stages
+and gaps. To regenerate reports from saved stages without calling models or search:
+
+```text
+uv run python -m foundry_crew.report --run runs/gtm-EXAMPLE
+```
+
+Replace the example path with the actual run folder. Review the brief,
+quotes, proposed actions and gaps locally first. For Google export:
+
+1. Enable the Google Drive and Google Docs APIs for your Google Cloud project.
+   Authorize a Google user for the `https://www.googleapis.com/auth/drive.file`
+   scope. Supply a short-lived OAuth access token through `GOOGLE_ACCESS_TOKEN`
+   in the local environment. Keep credentials out of source control.
+2. Append `--google-doc` to either the workflow or report command. Add
+   `--pdf` for a Drive PDF export. A strategy is required for upload.
+   The standalone report command prompts before upload. The workflow
+   uploads automatically unless you also pass `--approvals`.
+3. The writer imports HTML as a native Google Doc in the authorized user's
+   Drive. It records the link in `google-doc.txt`, checks headings, tables
+   and source hyperlinks through the Docs API and optionally saves
+   `report.pdf`. It does not modify sharing permissions. Open the link to
+   check layout and source availability. No live Google export has been
+   verified yet.
+
+Subsequent exports in the same folder validate the recorded Doc and reuse
+it for PDF export. They do not update its content. For a new revision, copy
+the matching analysis and strategy JSON files to a fresh folder.
 
 ## Setup
 

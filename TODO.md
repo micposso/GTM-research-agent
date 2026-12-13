@@ -65,7 +65,8 @@ as the acceptance checklist. The phases below track engineering work.
 ## Phase VIII | Agent orchestration
 
 - [x] Connect the four agents with a sequential CrewAI Flow and preserve the original brief.
-- [x] Save stage JSON, validate handoffs and require human review of gaps.
+- [x] Save stage JSON, validate handoffs and offer optional review with `--approvals`.
+- [x] Retain partial reports and label strategies based on incomplete evidence.
 - [x] Test offline handoffs, citations, empty evidence and declined approvals.
 - [x] Complete one direct-page GPT-5.5 run through strategy JSON.
 - [ ] Validate a multi-source run through document creation.
@@ -73,7 +74,7 @@ as the acceptance checklist. The phases below track engineering work.
 ## Phase IX | External search MCP integration
 
 - [x] Verify STDIO initialization and tool discovery with the separate search server.
-- [x] Route standalone and workflow research through approved, bounded MCP searches.
+- [x] Route standalone and workflow research through bounded MCP searches.
 - [x] Test mocked search responses, page reads, caching and cancellation.
 - [x] Verify SearchApi.io returns results via MCP and inspect the two eligible pages. No qualifying price was found.
 - [ ] Demonstrate a linked answer from a discovered page and validate the required SerpAPI path.
@@ -81,7 +82,9 @@ as the acceptance checklist. The phases below track engineering work.
 
 ## Remaining CrewAI work
 
-- [ ] Retain tables, Markdown and timestamped source snapshots where permitted.
+- [x] Retain local Markdown and HTML reports with cited tables and proposed actions.
+- [x] Add optional Google Docs import, post-write checks and PDF export with mocked tests.
+- [ ] Retain timestamped source snapshots where permitted.
 - [ ] Add bounded retries, caching, safe logs, latency and cost tracking, token limits and budget enforcement.
 - [ ] Export a structured Google Doc, verify formatting and links, and offer PDF export.
 - [ ] Run end-to-end tests and capture the CrewAI chatbot demo.

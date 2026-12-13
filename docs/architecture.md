@@ -40,11 +40,15 @@ flowchart TD
     R -->|Answers and sources| A[Analyst Agent]
     A -->|Comparisons and findings| S[Strategy Agent]
     S --> J[Strategy JSON]
-    J -.-> H[Planned report assembly]
-    H -.-> D[Google Docs and PDF]
+    J --> H[Local HTML and Markdown reports]
+    H -->|Optional export| D[Google Docs and PDF]
 ```
 
-The Head Planner starts the workflow. The Flow asks for human review of gaps before strategy generation. Sources stay attached to findings. The planned documentation step can assemble the existing outputs into a report without adding another agent.
+The Head Planner starts the workflow. By default the Flow continues through
+research gaps and labels the proposal provisional. The optional `--approvals`
+flag restores human review. With no sourced findings the Flow skips strategy.
+The report writer assembles completed stages into a local report without
+another model call, including when a run stops early.
 
 ## 5. Tools and Integrations
 

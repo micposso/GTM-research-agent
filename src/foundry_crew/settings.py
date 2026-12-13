@@ -67,3 +67,11 @@ def search_mcp_dir() -> Path:
     if not all((path / name).is_file() for name in ("server.py", "uv.lock", ".env")):
         raise ValueError("Check SEARCH_MCP_DIR and the server's .env and uv.lock.")
     return path
+
+
+def google_access_token() -> str:
+    load_dotenv(Path.cwd() / ".env")
+    token = os.getenv("GOOGLE_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise ValueError("Set GOOGLE_ACCESS_TOKEN for Google Docs export.")
+    return token

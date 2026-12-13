@@ -58,6 +58,10 @@ async def web_search(client: ClientSession, query: str) -> list[str]:
     if response.isError:
         for block in response.content:
             detail = getattr(block, "text", "")
+            if "SearchApi.io denied access" in detail or "Set SEARCHAPI_API_KEY" in detail:
+                raise SearchToolError("Check SEARCHAPI_API_KEY in the search server environment.")
+            if "SearchApi.io rate limit or quota" in detail:
+                raise SearchToolError("SearchApi.io rate limit or quota reached.")
             if "SerpApi returned HTTP 401." in detail:
                 raise SearchToolError("SerpAPI rejected authentication (401). Check the server key.")
             if "Set SERPAPI_API_KEY" in detail:
