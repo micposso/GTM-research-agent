@@ -40,9 +40,14 @@ The capstone requires **two independent implementations**, CrewAI and n8n, evalu
 - [x] Test the standalone Analyst with synthetic data and local Ollama.
 - [ ] Review analytical quality and pricing comparability on representative business research.
 
+## Phase VII | Strategy Agent
+
+- [x] Generate a standalone GTM draft with customer profile, positioning, messaging, channels, launch steps, metrics and assumptions.
+- [x] Run offline tests and verify structured output with synthetic analysis and local Ollama.
+- [ ] Review feasibility, differentiation, evidence and adherence to constraints on representative briefs.
+
 ## Remaining CrewAI work
 
-- [ ] Strategy Agent: ideal customer profiles, value proposition, messaging, channels and launch plan.
 - [ ] Connect sequential CrewAI Flows with validated handoffs and human review of gaps.
 - [ ] Retain intermediate JSON, tables, Markdown and timestamped source snapshots where permitted.
 - [ ] Add bounded retries, caching, safe logs, latency and cost tracking, token limits and budget enforcement.

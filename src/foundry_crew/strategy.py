@@ -1,0 +1,127 @@
+"""Draft a go-to-market strategy from a brief and a saved Analyst report."""
+
+import argparse
+from contextlib import redirect_stdout
+import os
+from pathlib import Path
+import sys
+
+from pydantic import Field, model_validator
+import yaml
+
+from .analyst import Analysis, Record, ResearchInput
+from .crew import agent_definitions
+from .models import DEFAULT_ENV, PROFILES, model_for
+from .research import Finding
+
+
+class StrategyInput(Record):
+    brief: str = Field(min_length=1)
+    analysis: Analysis
+
+    @model_validator(mode="after")
+    def check_evidence(self) -> "StrategyInput":
+        data = self.analysis
+        ResearchInput(findings=data.citations, unanswered_questions=data.research_gaps)
+        quotes = {item.evidence_id: item.quote for item in data.citations}
+        if not data.competitor_comparison:
+            raise ValueError("At least one documented offer is required.")
+        for row in data.competitor_comparison:
+            if (not row.competitor or row.offer != quotes.get(row.evidence_id)
+                    or row.competitor not in row.offer):
+                raise ValueError("Offer does not match its source.")
+        for price in data.pricing_matrix:
+            quote = quotes.get(price.evidence_id, "")
+            if (not price.competitor or price.competitor not in quote
+                    or (price.price_terms is not None and price.price_terms not in quote)):
+                raise ValueError("Unverified price.")
+        for item in data.market_opportunities + data.risks:
+            if not item.evidence_ids or set(item.evidence_ids) - quotes.keys():
+                raise ValueError("Unknown insight source.")
+        return self
+
+
+class LaunchStep(Record, str_min_length=1):
+    planned_spend: str = Field(description="Proposed incremental cost with currency, or zero")
+    timing: str
+    channel: str
+    action: str
+    success_metric: str
+
+
+class StrategyDraft(Record, str_min_length=1):
+    ideal_customer_profile: str
+    value_proposition: str
+    differentiation: str
+    messaging: str
+    launch_plan: list[LaunchStep] = Field(min_length=1, max_length=6)
+    assumptions: list[str] = Field(min_length=1)
+    risks_and_mitigations: list[str] = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class Strategy(StrategyDraft):
+    brief: str
+    research_gaps: list[str]
+    citations: list[Finding]
+
+
+def generate_draft(data: StrategyInput, env: str) -> StrategyDraft:
+    from crewai import Agent, Task
+
+    path = Path(__file__).parent / "config" / "tasks.yaml"
+    spec = yaml.safe_load(path.read_text(encoding="utf-8"))["draft_strategy"]
+    name = spec["agent"]
+    llm = model_for(name, env)
+    if env == "TEST":
+        llm.temperature = 0
+        llm.max_tokens = 1800
+    agent = Agent(**agent_definitions()[name], llm=llm, allow_delegation=False,
+                  max_retry_limit=0, max_iter=1)
+    context = data.model_dump_json(exclude={"analysis": {
+        "citations", "four_ps", "seven_ps", "swot"
+    }})
+    description = spec["description"] + "\n" + context + "\nBusiness brief: " + data.brief
+    task = Task(agent=agent, description=description,
+                expected_output=spec["expected_output"], response_model=StrategyDraft)
+    return StrategyDraft.model_validate_json(task.execute_sync().raw)
+
+
+def strategize(data: StrategyInput, env: str = DEFAULT_ENV) -> Strategy:
+    draft = generate_draft(data, env)
+    sources = {item.evidence_id: item for item in data.analysis.citations}
+    ids = list(dict.fromkeys(draft.evidence_ids))
+    if set(ids) - sources.keys():
+        raise ValueError("Unknown strategy source.")
+    return Strategy(**draft.model_dump(exclude={"evidence_ids"}), evidence_ids=ids,
+                    brief=data.brief, research_gaps=data.analysis.research_gaps,
+                    citations=[sources[key] for key in ids])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--analysis", required=True, type=Path)
+    parser.add_argument("--brief", required=True)
+    parser.add_argument("--env", type=str.upper, choices=PROFILES, default=DEFAULT_ENV)
+    args = parser.parse_args()
+    try:
+        report = Analysis.model_validate_json(args.analysis.read_text(encoding="utf-8-sig"))
+        data = StrategyInput(brief=args.brief, analysis=report)
+    except (ValueError, OSError):
+        parser.error("Provide a nonempty brief and Analyst JSON with verified offers.")
+    if args.env == "DEV":
+        print("Send brief and analysis to Foundry for paid strategy? [y/N]", file=sys.stderr)
+        if sys.stdin.readline().strip().lower() not in {"y", "yes"}:
+            return 2
+    try:
+        with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
+            result = strategize(data, args.env)
+    except Exception:
+        print("Strategy failed. Check connectivity, output and evidence IDs.", file=sys.stderr)
+        return 1
+    print(result.model_dump_json(indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

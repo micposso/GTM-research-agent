@@ -201,3 +201,40 @@ or output failure. Check structured output support and try a smaller file.
 Exit 2 indicates invalid input or a declined DEV request. Check for duplicate
 IDs, missing quotes, invalid HTTPS citations and timestamps without a time zone.
 To verify cancellation, replace TEST with DEV and press Enter at the prompt.
+
+## 7. Validate the Strategy Agent
+
+Run the [standalone example](../README.md#run-the-strategy-agent-independently)
+from the repository root. The sample uses fictional companies. A local
+llama3.2:1b run returned structured JSON with E001 and E002.
+
+Check that the draft targets Boston office managers, fits four weeks and
+uses direct outreach. Review each action, channel and success metric.
+Compare differentiation claims with the cited excerpts. The program checks
+report-level IDs and carries forward research gaps. It cannot verify that
+each recommendation follows from the evidence or meets the brief.
+
+Exit 0 indicates structured output. Exit 1 indicates a provider, output or
+citation failure. Exit 2 indicates invalid input or declined DEV approval.
+To test cancellation, add `--env DEV` and press Enter at the prompt.
+
+### Synthetic constraint review
+
+Use the same analysis and start each brief with "Launch vegetarian office
+lunch delivery in Boston. Marketing constraints" followed by the relevant
+limits. Sum planned_spend across steps and inspect channels, dates, buyer
+assumptions and cited comparisons. These are manual acceptance checks.
+
+| Limits | llama3.2:1b observed result | Verdict |
+| --- | --- | --- |
+| $500, four weeks, direct outreach only | $2,500 including social media | Fail |
+| $10,000, three months, paid advertising | $20,000 across only two months | Fail |
+| $0 advertising, partnerships only | $25,000 in influencer and email activities, including non-partner outreach | Fail |
+
+The model also invented demographics and sourcing details. Valid evidence
+IDs alone do not establish support for those claims. Qwen3 4B exhausted
+the 1,800-token limit. Keep constraint adherence open for further work.
+
+[The reference strategy](../strategy.json) is a manually authored synthetic
+target for the first case, not raw model output. It allocates USD 300 of
+the USD 500 cap. Compare new drafts against it without overwriting it.

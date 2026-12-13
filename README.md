@@ -2,7 +2,9 @@
 
 Four CrewAI agents support market research and go-to-market planning.
 Agent definitions live in `src/foundry_crew/config/agents.yaml`. The [Head Planner](docs/validation.md#4-run-the-head-planner) accepts a brief and returns a JSON research plan.
-The Research Agent can read a saved plan independently. The Analyst reads saved research findings. Strategy and the full workflow are pending. See the [project checklist](TODO.md).
+The Research Agent reads a saved plan. The Analyst reads saved research findings.
+The Strategy Agent reads a brief and saved analysis. All four run independently.
+Orchestration and final reporting are pending. See the [project checklist](TODO.md).
 
 ## Setup
 
@@ -99,3 +101,19 @@ The Analyst returns JSON with competitor and pricing tables, SWOT, the 4P and
 It performs no searches and runs no other agent. TEST is the default.
 Use `--env DEV` only with approval to send research excerpts to the configured
 Foundry deployment. See [Analyst validation](docs/validation.md#6-validate-the-analyst).
+
+## Run the Strategy Agent independently
+
+Use the synthetic Analyst report at the repository root. Supply the original
+business goal and constraints separately because the report omits the brief.
+
+```powershell
+uv run python -m foundry_crew.strategy --analysis analysis.json --brief "Pilot vegetarian lunch delivery for office managers in Boston over four weeks using direct outreach."
+```
+
+TEST uses local Ollama. DEV asks before sending the brief and analysis to
+Foundry for a paid call. See [strategy validation](docs/validation.md#7-validate-the-strategy-agent).
+
+See the [manually authored example](strategy.json) and [constraint review](docs/validation.md#synthetic-constraint-review).
+Review spending, timing, and channel choices before using a generated plan.
+The current model can exceed budget limits even when the JSON validates.

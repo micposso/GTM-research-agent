@@ -1,0 +1,60 @@
+{
+  "ideal_customer_profile": "Boston office managers who coordinate recurring team lunches and need vegetarian options.",
+  "value_proposition": "Give office managers one contact for a vegetarian team lunch trial.",
+  "differentiation": "SampleBox lists vegetarian meals at USD 12 each (E001). DemoKitchen offers a coordinator (E002). Test whether buyers value combining vegetarian menus with a named contact. Neither excerpt establishes exclusivity.",
+  "messaging": "Planning a team lunch in Boston? Reply with your headcount and preferred date for a vegetarian trial menu.",
+  "launch_plan": [
+    {
+      "planned_spend": "USD 0",
+      "timing": "Weeks 1-2",
+      "channel": "Direct email",
+      "action": "Send individual invitations to 30 Boston office managers using existing contacts.",
+      "success_metric": "Book 5 discovery calls by day 14."
+    },
+    {
+      "planned_spend": "USD 300",
+      "timing": "Weeks 3-4",
+      "channel": "Direct phone follow-up",
+      "action": "Offer interested offices a tasting. Cap costs at USD 60 per office for up to five offices.",
+      "success_metric": "Secure 2 paid trial orders by day 28."
+    }
+  ],
+  "assumptions": [
+    "Existing contacts and staff time are available.",
+    "A tasting can be supplied for USD 60 and a named contact can support each trial."
+  ],
+  "risks_and_mitigations": [
+    "If response is below five calls by day 14, revise the invitation before following up.",
+    "Confirm costs before offering tastings and skip any exceeding the per-office cap."
+  ],
+  "evidence_ids": [
+    "E001",
+    "E002"
+  ],
+  "brief": "Launch vegetarian office lunch delivery in Boston. Marketing constraints: $500 maximum over four weeks, direct outreach only.",
+  "research_gaps": [
+    "What are the delivery fees?",
+    "Confirm pricing for DemoKitchen.",
+    "Missing evidence for place.",
+    "Missing evidence for promotion.",
+    "Missing evidence for physical evidence."
+  ],
+  "citations": [
+    {
+      "evidence_id": "E001",
+      "question": "What does SampleBox offer?",
+      "quote": "SampleBox delivers vegetarian lunches for USD 12 per meal through its website.",
+      "source_url": "https://samplebox.invalid/menu",
+      "publisher_domain": "samplebox.invalid",
+      "retrieved_at": "2026-01-01T12:00:00Z"
+    },
+    {
+      "evidence_id": "E002",
+      "question": "What does DemoKitchen offer?",
+      "quote": "DemoKitchen offers office catering with online booking and a dedicated coordinator.",
+      "source_url": "https://demokitchen.invalid/services",
+      "publisher_domain": "demokitchen.invalid",
+      "retrieved_at": "2026-01-01T12:05:00Z"
+    }
+  ]
+}
