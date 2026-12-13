@@ -3,6 +3,9 @@ from typing import TYPE_CHECKING
 
 from .settings import FoundrySettings, ollama_settings
 
+DEFAULT_ENV = "TEST"
+PROFILES = (DEFAULT_ENV, "DEV")
+
 if TYPE_CHECKING:
     from crewai import LLM
 
@@ -14,7 +17,7 @@ class ModelConfig:
     api_key: str = field(repr=False)
 
 
-def model_config(agent_name: str, env: str = "TEST") -> ModelConfig:
+def model_config(agent_name: str, env: str = DEFAULT_ENV) -> ModelConfig:
     if env == "TEST":
         model, endpoint = ollama_settings()
         return ModelConfig(model, endpoint, "ollama")
@@ -24,7 +27,7 @@ def model_config(agent_name: str, env: str = "TEST") -> ModelConfig:
     raise ValueError("Choose TEST or DEV.")
 
 
-def model_for(agent_name: str, env: str = "TEST") -> "LLM":
+def model_for(agent_name: str, env: str = DEFAULT_ENV) -> "LLM":
     from crewai import LLM
 
     config = model_config(agent_name, env)

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from foundry_crew.connection import check_models, main
 from foundry_crew.crew import agent_definitions
+from foundry_crew.main import parse_env
 from foundry_crew.models import model_config
 
 
@@ -18,6 +19,17 @@ class ProfileTests(unittest.TestCase):
         self.output = self.enterContext(redirect_stdout(StringIO()))
         self.probe = self.enterContext(patch("foundry_crew.connection.probe"))
         self.agents = agent_definitions()
+
+    def test_default_profile(self) -> None:
+        with patch("sys.argv", ["run_crew"]):
+            self.assertEqual(parse_env(), "TEST")
+        with patch("sys.argv", ["run_crew", "--env", "dev"]):
+            self.assertEqual(parse_env(), "DEV")
+        self.assertEqual(len(self.agents), 4)
+        for name in self.agents:
+            with self.subTest(agent=name):
+                os.environ[f"{name.upper()}_MODEL"] = "foundry/ignored"
+                self.assertEqual(model_config(name).model, "llama3.2:1b")
 
     def test_local_failure_does_not_switch_provider(self) -> None:
         os.environ["OLLAMA_MODEL"] = "local"

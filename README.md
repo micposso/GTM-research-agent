@@ -54,6 +54,11 @@ check its deployment override and the shared Foundry settings in `.env`.
 
 ## Tests
 
+See the [validation guide](docs/validation.md) for pass criteria, example output
+and troubleshooting. To verify the default locally, run `uv run test-connection`
+without a profile. To check DEV without spending money, run
+`uv run run_crew --env DEV` to inspect assignments only.
+
 Run `uv run python -m unittest discover -s tests` for offline tests with mocked
 connections. Running `uv run python tests/test_models.py --env TEST` directly
 performs the same live checks as `test-connection`. Both accept TEST or DEV

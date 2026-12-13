@@ -1,11 +1,12 @@
 import argparse
 
 from .crew import create_agents
+from .models import DEFAULT_ENV, PROFILES
 
 
 def parse_env() -> str:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--env", type=str.upper, choices=("TEST", "DEV"), default="TEST",
+    parser.add_argument("--env", type=str.upper, choices=PROFILES, default=DEFAULT_ENV,
                         help="TEST uses local Ollama (default). DEV uses Microsoft Foundry.")
     return parser.parse_args().env
 
