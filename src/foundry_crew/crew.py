@@ -1,25 +1,23 @@
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from crewai import Agent
 import yaml
 
 from .models import model_for
 
+if TYPE_CHECKING:
+    from crewai import Agent
 
-def create_agents() -> dict[str, Agent]:
+
+def agent_definitions() -> dict[str, dict[str, str]]:
     path = Path(__file__).parent / "config" / "agents.yaml"
-    definitions = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def create_agents(env: str = "TEST") -> dict[str, "Agent"]:
+    from crewai import Agent
+
     return {
-        name: Agent(**details, llm=model_for(name), allow_delegation=False)
-        for name, details in definitions.items()
+        name: Agent(**details, llm=model_for(name, env), allow_delegation=False)
+        for name, details in agent_definitions().items()
     }
-
-
-def main() -> None:
-    try:
-        agents = create_agents()
-    except ValueError as exc:
-        raise SystemExit(str(exc)) from exc
-
-    for agent in agents.values():
-        print(agent.role)

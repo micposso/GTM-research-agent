@@ -1,18 +1,36 @@
-from crewai import LLM
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from .settings import FoundrySettings, model_selection
+from .settings import FoundrySettings, ollama_settings
+
+if TYPE_CHECKING:
+    from crewai import LLM
 
 
-def model_for(agent_name: str) -> LLM:
-    """Use each provider's OpenAI-compatible endpoint with separate credentials."""
-    provider, model, endpoint = model_selection(agent_name)
-    if provider == "ollama":
-        return LLM(model=model, custom_openai=True, base_url=endpoint, api_key="ollama")
+@dataclass(frozen=True)
+class ModelConfig:
+    model: str
+    base_url: str
+    api_key: str = field(repr=False)
 
-    settings = FoundrySettings.load()
+
+def model_config(agent_name: str, env: str = "TEST") -> ModelConfig:
+    if env == "TEST":
+        model, endpoint = ollama_settings()
+        return ModelConfig(model, endpoint, "ollama")
+    if env == "DEV":
+        settings = FoundrySettings.load(agent_name)
+        return ModelConfig(settings.deployment, settings.base_url, settings.api_key)
+    raise ValueError("Choose TEST or DEV.")
+
+
+def model_for(agent_name: str, env: str = "TEST") -> "LLM":
+    from crewai import LLM
+
+    config = model_config(agent_name, env)
     return LLM(
-        model=model or settings.deployment,
+        model=config.model,
         custom_openai=True,
-        base_url=settings.base_url,
-        api_key=settings.api_key,
+        base_url=config.base_url,
+        api_key=config.api_key,
     )

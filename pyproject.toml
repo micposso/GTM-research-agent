@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-run_crew = "foundry_crew.crew:main"
+run_crew = "foundry_crew.main:main"
 test-connection = "foundry_crew.connection:main"
 
 [build-system]

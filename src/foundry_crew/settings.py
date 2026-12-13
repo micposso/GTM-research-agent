@@ -13,10 +13,17 @@ class FoundrySettings:
     api_key: str = field(repr=False)
 
     @classmethod
-    def load(cls) -> "FoundrySettings":
+    def load(cls, agent_name: str = "") -> "FoundrySettings":
         load_dotenv(Path.cwd() / ".env")
         names = ("FOUNDRY_BASE_URL", "FOUNDRY_MODEL_DEPLOYMENT", "FOUNDRY_API_KEY")
         values = {name: os.getenv(name, "").strip() for name in names}
+        if agent_name:
+            override = os.getenv(f"{agent_name.upper()}_MODEL", "").strip()
+            if override:
+                deployment = override.removeprefix("foundry/")
+                if not deployment or "/" in deployment:
+                    raise ValueError("DEV requires a Foundry deployment name.")
+                values["FOUNDRY_MODEL_DEPLOYMENT"] = deployment
         missing = [name for name, value in values.items() if not value]
         if missing:
             raise ValueError(f"Set {', '.join(missing)} in .env or the environment.")
@@ -35,13 +42,15 @@ class FoundrySettings:
         return cls(base_url + "/", values["FOUNDRY_MODEL_DEPLOYMENT"], values["FOUNDRY_API_KEY"])
 
 
-def model_selection(agent_name: str) -> tuple[str, str, str]:
-    """Return provider, optional model override and Ollama endpoint."""
+def ollama_settings() -> tuple[str, str]:
     load_dotenv(Path.cwd() / ".env")
-    key = f"{agent_name.upper()}_MODEL"
-    value = os.getenv(key, "").strip()
-    provider, _, model = value.partition("/")
-    if value and (provider not in {"foundry", "ollama"} or not model.strip()):
-        raise ValueError(f"Set {key} to foundry/<deployment> or ollama/<model>.")
-    endpoint = os.getenv("OLLAMA_BASE_URL", "").strip() or "http://localhost:11434/v1"
-    return provider or "foundry", model.strip(), endpoint
+    model = os.getenv("OLLAMA_MODEL", "llama3.2:1b").strip().removeprefix("ollama/")
+    endpoint = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1").strip().rstrip("/")
+    url = urlsplit(endpoint)
+    if (url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or url.username is not None or url.path not in {"", "/v1"}
+            or url.query or url.fragment):
+        raise ValueError("TEST requires a local Ollama endpoint.")
+    if not model or model.lower().endswith(("-cloud", ":cloud")):
+        raise ValueError("TEST requires a local Ollama model.")
+    return model, endpoint if url.path else endpoint + "/v1"
