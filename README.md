@@ -133,6 +133,10 @@ The client selects up to five queries by default and calls
 unanswered. With approvals enabled, review proposed hosts before page reads. Declining
 at this point stops the run but cannot undo searches. The page reader tries
 up to five eligible URLs per question and caches each page within a pass.
+Discovery strips tracking parameters and fragments, validates Google result
+destinations and permits common public lookup fields such as county, page and
+year. Unknown query fields are rejected. The reader supports HTML tables and
+text PDFs up to 5 MB (first 20 pages, 60,000 characters, no OCR).
 The Research Agent retains up to three distinct excerpts per ordinary question.
 Directory questions can return multiple named organizations with source IDs.
 Review their location, eligibility and licensing independently. Search
@@ -144,12 +148,14 @@ Use `--domain` separately for direct, domain-restricted SerpAPI queries or
 
 Both research commands accept `--search-limit 1` through `--search-limit 25`
 in MCP mode. Directory, competitor, pricing and demographic questions get
-priority. The optional `--retry-searches 2` allows up to two additional
-queries in one additional pass over unresolved questions (default
-zero, maximum five). An incomplete directory remains unresolved. Declining
+priority. When the limit exceeds the number of distinct questions, the agent
+can spend the remaining slots on one alternate search per unresolved question.
+The optional `--retry-searches 2` allows up to two more queries in a final
+pass (default zero, maximum five). An incomplete directory remains unresolved. Declining
 the retry keeps initial findings. More pages may increase model charges.
 
-Example for a long interactive brief, with up to 22 initial and two extra searches:
+For example, 11 questions with the limits below can trigger 11 initial searches,
+up to 11 alternate searches and up to two extra searches.
 
 ```text
 uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2
@@ -157,6 +163,12 @@ uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 
 
 Paste your brief and press Enter twice. The workflow then runs unattended.
 Append `--approvals` to the command above if you want human review.
+
+For diagnostics, open `metrics.json` and inspect `stages.research_agent`.
+`research_counts` tracks rejection reasons and the final unanswered count.
+`question_counts` uses one-based positions in `plan.json` and totals returned
+links, selected links, readable pages, empty model selections and accepted
+excerpts across passes. Missing counters mean zero.
 
 ### Write a GTM report
 

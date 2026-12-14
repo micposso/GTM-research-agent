@@ -22,11 +22,14 @@ def directory_target(question: str) -> int:
 
 def category(question: str) -> str:
     text = question.lower()
-    if directory_target(question) or "directory" in text:
+    lookup = re.search(r"\b(directory|registry)\b", text)
+    if directory_target(question) or (lookup and not re.search(r"\b(costs?|advertising|rates?)\b", text)):
         return "directory"
+    if re.search(r"government spending|public funding|expenditures|medicaid spending", text):
+        return "spending"
     if re.search(r"\b(prices?|pricing|costs?|rates?|fees?)\b", text):
         return "pricing"
-    if re.search(r"competitor|competing|alternative|substitute|seller", text):
+    if re.search(r"companies publicly offer|competitor|competing|alternative|substitute|seller", text):
         return "competitors"
     if re.search(r"demographic|population|statistics|market size", text):
         return "statistics"
@@ -60,21 +63,24 @@ def query_for(plan: ResearchPlan, question: str, alternate: bool = False) -> str
     topic = category(question)
     hint = {"pricing": "price list", "directory": "directory",
             "statistics": "population data", "competitors": "services"}.get(topic, "")
-    terms = keywords(question)
+    filler = set("public publicly official reports data indicate available listed first-party "
+                 "companies offer ranges providers show published prices price".split())
+    terms = [w for w in keywords(question) if w not in filler and not w[0].isdigit()]
     if topic == "directory" and (match := COUNT.search(question)):
         terms = keywords(match.group())
     elif topic == "statistics":
-        years = re.findall(r"\b20\d{2}\b", question)
-        audience = [w for w in keywords(market + " " + plan.research_objectives[0])
-                    if w in {"elderly", "senior", "seniors", "children", "adults", "families"}]
-        terms = (audience or terms[:4]) + years
+        if re.search(r"older adult|elderly|senior", question, re.I) and "population" in terms:
+            terms = ["age", "65", "older"]
+    elif topic == "spending":
+        terms = [w for w in terms if w not in {"government", "spending"}]
     elif topic == "competitors":
         terms = [w for w in terms if w not in {
             "competitors", "direct", "indirect", "substitute", "providers", "expansion"
         }]
         terms += keywords(plan.research_objectives[0])[:7]
     if alternate:
-        hint = "official directory" if topic == "directory" else "published " + hint
+        hint = {"directory": "official directory", "statistics": "census population",
+                "spending": "expenditures report"}.get(topic, hint or "report")
     return " ".join(dict.fromkeys([s.lower() for s in place] + terms[:8] + hint.split()))
 
 
@@ -82,7 +88,9 @@ def passages(text: str, question: str) -> dict[int, str]:
     """Preserve exact substrings, including rows after the first 6,000 characters."""
     terms = set(keywords(question))
     chunks = []
-    for line in re.split(r"\n+|(?<=[.!?])\s+", text):
+    directory = category(question) == "directory"
+    lines = text.splitlines() if directory else re.split(r"\n+|(?<=[.!?])\s+", text)
+    for line in lines:
         line = line.strip()
         if not line:
             continue
@@ -96,7 +104,7 @@ def passages(text: str, question: str) -> dict[int, str]:
         return matches + (3 if numeric else 0)
 
     ranked = sorted(dict.fromkeys(chunks), key=score, reverse=True)
-    limit = 14000 if category(question) == "directory" else 7500
+    limit = 14000 if directory else 7500
     selected = []
     for chunk in ranked:
         if len(chunk) <= limit:

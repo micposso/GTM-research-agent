@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from contextlib import redirect_stdout
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from http.client import HTTPException
 import json
@@ -18,11 +19,11 @@ import yaml
 
 from .crew import agent_definitions
 from .discovery import category, directory_target, passages, prioritize, query_for
-from .metrics import count_research, count_search
+from .metrics import count_question, count_research, count_search
 from .mcp_client import MAX_SEARCHES, SearchToolError, search_session, web_search
 from .models import DEFAULT_ENV, PROFILES, model_for
 from .planner import ResearchPlan
-from .research_tools import allowed, approve, page_server, read_page, search
+from .research_tools import allowed, approve, page_server, public_url, read_page, search
 from .settings import search_key, search_mcp_dir
 
 
@@ -102,19 +103,40 @@ async def collect(plan: ResearchPlan, hosts: set[str], source: str | None, key: 
         else:
             try:
                 count_search()
-                candidates[question] = search(f"{query_for(plan, question)} ({scope})", key)
+                links = search(f"{query_for(plan, question)} ({scope})", key)
+                candidates[question] = [url for raw in links if (url := public_url(raw, unwrap=True))]
             except (OSError, HTTPException, ValueError):
                 print("Search failed. Question left unanswered.", file=sys.stderr)
     return await read_candidates(candidates, hosts)
 
 
+@dataclass
+class SearchHistory:
+    queries: set[str] = field(default_factory=set)
+    links: set[tuple[str, str]] = field(default_factory=set)
+    stopped: bool = False
+
+
 async def collect_mcp(plan: ResearchPlan, directory: Path, limit: int = MAX_SEARCHES,
-                      retry: list[str] | None = None, *, approvals: bool = True) -> Pages | None:
+                      retry: list[str] | None = None, *, approvals: bool = True,
+                      history: SearchHistory | None = None) -> Pages | None:
+    history = history or SearchHistory()
     questions = prioritize(list(dict.fromkeys(plan.questions if retry is None else retry)))
     if len(questions) > limit:
         print(f"Searching only {limit} prioritized questions. "
               "The remainder will be marked unanswered.", file=sys.stderr)
-    queries = {q: query_for(plan, q, alternate=retry is not None) for q in questions[:limit]}
+    queries = {}
+    for q in questions:
+        query = query_for(plan, q, alternate=retry is not None)
+        if query in history.queries:
+            official = category(q) in {"directory", "statistics", "spending"}
+            query = " ".join(query.split()[:10]) + (" site:gov" if official else " filetype:pdf")
+        if query not in history.queries:
+            queries[q] = query
+        if len(queries) == limit:
+            break
+    if not queries:
+        return {}
     if approvals:
         print(json.dumps(list(queries.values()), indent=2), file=sys.stderr)
         if not approve(f"Send queries to SearchApi.io via MCP for up to {len(queries)} paid searches?"):
@@ -128,30 +150,37 @@ async def collect_mcp(plan: ResearchPlan, directory: Path, limit: int = MAX_SEAR
         for question, query in queries.items():
             try:
                 if query not in results:
+                    history.queries.add(query)
                     count_search()
                     results[query] = await web_search(client, query)
                     count_research("returned_links", len(results[query]))
                 links = results[query]
             except SearchToolError as exc:
+                history.stopped = True
+                count_research("provider_stop")
                 print(f"{exc} Stopping further searches.", file=sys.stderr)
                 break
             except (ValueError, TimeoutError):
+                count_research("search_errors")
                 print("MCP search failed. Question left unanswered.", file=sys.stderr)
                 continue
             selected = []
-            for link in dict.fromkeys(links):
-                if not link.isascii() or not link.isprintable() or " " in link:
+            for raw in links:
+                link = public_url(raw, unwrap=True)
+                if not link:
                     continue
-                try:
-                    host = urlsplit(link).hostname
-                except ValueError:
+                if (question, link) in history.links:
+                    count_research("duplicate_links")
                     continue
-                if host and allowed(link, {host}):
+                history.links.add((question, link))
+                if host := urlsplit(link).hostname:
                     hosts.add(host)
                     selected.append(link)
                 if len(selected) == 5:
                     break
             count_research("selected_links", len(selected))
+            count_question(plan.questions.index(question) + 1, returned=len(links),
+                           selected=len(selected))
             candidates[question] = selected
     if not hosts:
         print("No eligible HTTPS results returned by search MCP.", file=sys.stderr)
@@ -177,6 +206,8 @@ def research(plan: ResearchPlan, pages: Pages, env: str,
              previous: Findings | None = None) -> Findings:
     report = Findings(findings=list(previous.findings) if previous else [], unanswered_questions=[])
     for question in dict.fromkeys(plan.questions):
+        position = plan.questions.index(question) + 1
+        count_question(position, readable=len(pages.get(question, [])))
         existing = [f for f in report.findings if f.question == question]
         names = {f.organization.casefold() for f in existing if f.organization}
         quotes = {f.quote for f in existing}
@@ -192,6 +223,7 @@ def research(plan: ResearchPlan, pages: Pages, env: str,
                     if directory else [(index, None) for index in picked.sentence_ids])
             if not rows:
                 count_research("no_selection")
+                count_question(position, no_selection=1)
             for index, name in rows:
                 if directory and requested and len(names) >= target:
                     break
@@ -211,6 +243,7 @@ def research(plan: ResearchPlan, pages: Pages, env: str,
                     continue
                 quotes.add(quote)
                 count_research("accepted_excerpts")
+                count_question(position, accepted=1)
                 report.findings.append(Finding(
                     evidence_id=f"E{len(report.findings) + 1:03d}", question=question,
                     quote=quote, source_url=url, publisher_domain=urlsplit(url).hostname,
@@ -219,8 +252,12 @@ def research(plan: ResearchPlan, pages: Pages, env: str,
             if (directory and len(names) >= target) or (not directory and len(quotes) >= 3):
                 break
         if not quotes or (directory and len(names) < target):
-            count_research("unanswered_questions")
             report.unanswered_questions.append(question)
+    if previous is None:
+        count_research("unanswered_questions", len(report.unanswered_questions))
+    else:
+        count_research("unanswered_questions",
+                       len(report.unanswered_questions) - len(previous.unanswered_questions))
     return report
 
 
@@ -233,17 +270,20 @@ def search_options(parser: argparse.ArgumentParser) -> None:
 
 async def research_mcp(plan: ResearchPlan, directory: Path, env: str, limit: int,
                        retries: int, *, approvals: bool = True) -> Findings | None:
-    pages = await collect_mcp(plan, directory, limit, approvals=approvals)
+    history = SearchHistory()
+    pages = await collect_mcp(plan, directory, limit, approvals=approvals, history=history)
     if pages is None:
         return None
     report = await asyncio.to_thread(research, plan, pages, env)
-    if retries and report.unanswered_questions:
-        retry = await collect_mcp(plan, directory, retries, report.unanswered_questions,
-                                  approvals=approvals)
+    spare = max(0, limit - len(set(plan.questions)))
+    for allowance in (spare, retries):
+        if not allowance or history.stopped or not report.unanswered_questions:
+            continue
+        retry = await collect_mcp(plan, directory, allowance, report.unanswered_questions,
+                                  approvals=approvals, history=history)
+        if retry is None:
+            break
         if retry:
-            for question, rows in retry.items():
-                seen = {url for url, _, _ in pages.get(question, [])}
-                retry[question] = [row for row in rows if row[0] not in seen]
             report = await asyncio.to_thread(research, plan, retry, env, report)
     return report
 
@@ -269,12 +309,13 @@ def main() -> int:
         except ValueError as exc:
             parser.error(str(exc))
     elif args.source is not None:
+        args.source = public_url(args.source)
         try:
             hosts = {urlsplit(args.source).hostname}
         except ValueError:
             parser.error("Invalid source URL.")
         if not all(hosts) or not allowed(args.source, hosts):
-            parser.error("Use a public HTTPS URL without credentials, query or fragment.")
+            parser.error("Use public HTTPS with supported lookup fields and no credentials.")
     else:
         hosts = {host.lower() for host in args.domain}
         key = search_key()

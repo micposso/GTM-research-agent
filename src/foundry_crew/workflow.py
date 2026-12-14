@@ -19,7 +19,7 @@ from .models import DEFAULT_ENV, PROFILES
 from .planner import generate_plan
 from .report import export, partial_report, render
 from .research import collect, research, research_mcp, search_options
-from .research_tools import allowed, approve
+from .research_tools import allowed, approve, public_url
 from .settings import search_key, search_mcp_dir
 from .strategy import StrategyInput, strategize
 
@@ -182,9 +182,10 @@ def main() -> int:
         if args.mcp_search:
             hosts = set()
         elif args.source is not None:
+            args.source = public_url(args.source)
             host = urlsplit(args.source).hostname
             if not host or not allowed(args.source, {host}):
-                parser.error("Use one public HTTPS page without credentials, query or fragment.")
+                parser.error("Use public HTTPS with supported lookup fields and no credentials.")
             hosts = {host}
         else:
             hosts = {domain.strip().lower() for domain in args.domain}

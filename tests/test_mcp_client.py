@@ -9,7 +9,8 @@ from mcp.types import CallToolResult, TextContent
 
 from foundry_crew.mcp_client import MAX_SEARCHES, RESULT_LIMIT, web_search
 from foundry_crew.planner import ResearchPlan
-from foundry_crew.research import collect_mcp, main
+from foundry_crew.metrics import Stage, current
+from foundry_crew.research import Passage, collect_mcp, main, research_mcp
 
 
 def response(*urls: str) -> CallToolResult:
@@ -95,3 +96,33 @@ class DiscoveryTests(unittest.TestCase):
         self.client.call_tool.return_value = response(self.url)
         self.assertIsNone(asyncio.run(collect_mcp(self.plan, Path("server"))))
         self.fetch.assert_not_called()
+
+    @patch("foundry_crew.research.select_quote")
+    def test_spare_capacity_then_retry(self, select) -> None:
+        stage = Stage()
+        token = current.set(stage)
+        self.addCleanup(current.reset, token)
+        self.client.call_tool.side_effect = [
+            response(self.url + "?token=x", self.url + "#cost"),
+            response(self.url + "?utm_source=test", self.url + "?page=2"),
+            response(self.url + "?page=3"),
+        ]
+        self.fetch.side_effect = ["No prices.", "", "Lunch $12."]
+        select.side_effect = [Passage(sentence_ids=ids, organizations=[]) for ids in ([], [1])]
+        result = asyncio.run(research_mcp(self.plan, Path("."), "DEV", 2, 1, approvals=False))
+        self.assertEqual(result.findings[0].source_url, self.url + "?page=3")
+        self.assertEqual(self.fetch.call_count, 3)
+        self.assertEqual(stage.searches, 3)
+        self.assertEqual(stage.research_counts["restricted_query"], 1)
+        self.assertEqual(stage.research_counts["duplicate_links"], 1)
+        self.assertEqual(stage.research_counts["unanswered_questions"], 0)
+        self.assertEqual(stage.question_counts[1], dict(returned=5, selected=3, readable=2,
+                                                        no_selection=1, accepted=1))
+        self.approve.assert_not_called()
+
+    def test_provider_stop_prevents_recovery_calls(self) -> None:
+        detail = TextContent(type="text", text="SerpApi returned HTTP 401.")
+        self.client.call_tool.return_value = CallToolResult(content=[detail], isError=True)
+        result = asyncio.run(research_mcp(self.plan, Path("."), "DEV", 22, 2, approvals=False))
+        self.assertFalse(result.findings)
+        self.assertEqual(self.client.call_tool.call_count, 1)

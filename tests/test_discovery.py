@@ -8,7 +8,7 @@ from foundry_crew.analyst import ResearchInput, analyze
 from foundry_crew.discovery import passages, prioritize, query_for
 from foundry_crew.planner import ResearchPlan
 from foundry_crew.research import Passage, research, research_mcp
-from foundry_crew.research_tools import PageText
+from foundry_crew.research_tools import PageText, fetch_page, pdf_text, public_url
 
 
 def page(text: str, path: str = "one") -> tuple[str, str, datetime]:
@@ -40,6 +40,59 @@ class DiscoveryTests(unittest.TestCase):
         picks = passages(text, "What is the lunch price?")
         self.assertEqual(picks[1], "Lunch $12.")
         self.assertLessEqual(sum(map(len, picks.values())), 7500)
+
+    def test_topic_specific_queries(self) -> None:
+        cases = [
+            ("What statistics show older adult population in Queens?", "age 65 older census"),
+            ("What government spending covers Medicaid home care?", "medicaid home care"),
+            ("What prices are publicly listed for mattress cleaning?", "mattress cleaning"),
+        ]
+        for question, expected in cases:
+            self.assertIn(expected, query_for(self.plan, question, True))
+
+    @patch("foundry_crew.research_tools.socket.getaddrinfo", return_value=[(0, 0, 0, "", ("8.8.8.8", 443))])
+    @patch("foundry_crew.research_tools.connection")
+    def test_registry_lookup_and_row_context(self, connect, dns) -> None:
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.headers.get_content_type.return_value = "text/html"
+        response.headers.get_content_charset.return_value = "utf-8"
+        response.read.return_value = b"<tr><td><p>Acme Inc.</p></td><td>Queens</td></tr>"
+        base = "https://registry.invalid/list?"
+        text = fetch_page(base + "county=Queens&page=2&utm_source=x#top")
+        self.assertEqual(connect.return_value.request.call_args.args[1], "/list?county=Queens&page=2")
+        self.assertEqual(passages(text, self.q)[1], "Acme Inc. Queens")
+        for unsafe in ["token=x", "id=3&secret=x", "q=https%3A%2F%2Flocalhost", "page=%0A"]:
+            self.assertFalse(public_url(base + unsafe))
+
+    def test_pdf_reader(self) -> None:
+        stream = b"BT /F1 12 Tf 40 700 Td (Queens population) Tj ET"
+        objects = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]
+        data = b"%PDF-1.4\n"
+        offsets = []
+        for index, obj in enumerate(objects, 1):
+            offsets.append(len(data))
+            data += b"%d 0 obj\n%s\nendobj\n" % (index, obj)
+        start = len(data)
+        data += b"xref\n0 6\n0000000000 65535 f \n"
+        data += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+        data += b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % start
+        self.assertIn("Queens population", pdf_text(data))
+        self.assertEqual(pdf_text(b"invalid"), "")
+
+    def test_validate_wrapped_destination(self) -> None:
+        prefix = "https://www.google.com/url?sa=t&url="
+        self.assertEqual(public_url(prefix + "https%3A%2F%2Fagency.invalid%2F", unwrap=True),
+                         "https://agency.invalid/")
+        for target in ["http://agency.invalid", "https://agency.invalid/?secret=x"]:
+            self.assertFalse(public_url(prefix + target, unwrap=True))
 
     @patch("foundry_crew.research.select_quote")
     def test_directory_keeps_only_sourced_distinct_names(self, select) -> None:

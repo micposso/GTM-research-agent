@@ -19,6 +19,7 @@ class Stage:
     approval_seconds: float = 0
     searches: int = 0
     research_counts: dict[str, int] = field(default_factory=dict)
+    question_counts: dict[int, dict[str, int]] = field(default_factory=dict)
     models: list[tuple[str, Any]] = field(default_factory=list, repr=False)
 
     def summary(self, env: str) -> dict:
@@ -44,6 +45,7 @@ class Stage:
         return dict(model=name, seconds=round(self.seconds, 3),
                     approval_seconds=round(self.approval_seconds, 3),
                     searches=self.searches, research_counts=self.research_counts,
+                    question_counts=self.question_counts,
                     successful_requests=requests,
                     input_tokens=inputs, cached_input_tokens=cached,
                     output_tokens=outputs, usage_complete=complete, estimated_llm_usd=cost)
@@ -61,6 +63,14 @@ def count_research(event: str, number: int = 1) -> None:
     if stage := current.get():
         counts = stage.research_counts
         counts[event] = counts.get(event, 0) + number
+
+
+def count_question(index: int, **counts: int) -> None:
+    """Use the one-based plan position instead of saving prompts or source URLs."""
+    if stage := current.get():
+        row = stage.question_counts.setdefault(index, {})
+        for key, number in counts.items():
+            row[key] = row.get(key, 0) + number
 
 
 class RunMetrics:
