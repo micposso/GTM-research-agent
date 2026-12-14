@@ -40,6 +40,7 @@ def generate_plan(brief: str, env: str = DEFAULT_ENV) -> ResearchPlan:
         max_iter=1,
     )
     task = Task(
+        name="Head Planner - build the research plan",
         agent=planner,
         description=f"{spec['description']}\nBrief: {brief}",
         expected_output=spec["expected_output"],

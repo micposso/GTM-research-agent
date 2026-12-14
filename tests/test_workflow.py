@@ -7,8 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from foundry_crew import workflow
+from foundry_crew.crew import agent_definitions, workflow_console
 from foundry_crew.analyst import Analysis, Draft, Offer, analyze
-from foundry_crew.planner import ResearchPlan
+from foundry_crew.planner import ResearchPlan, generate_plan
 from foundry_crew.research import Findings, Passage, research
 from foundry_crew.strategy import Strategy, StrategyDraft, strategize
 
@@ -65,10 +66,64 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.strategize.call_args.args[1], "TEST")
         self.search_key.assert_not_called()
 
+    def test_terminal_handoffs_and_json(self) -> None:
+        with patch.object(self.err, "isatty", return_value=True):
+            self.assertEqual(self.execute(), 0, self.err.getvalue())
+        display = self.err.getvalue()
+        order = [display.index(stage) for stage in (
+            "[1/4] Head Planner", "Head Planner -> Research Agent",
+            "Research Agent -> Analyst", "Analyst -> Strategy Agent",
+            "Strategy Agent -> Report Writer",
+        )]
+        self.assertEqual(order, sorted(order))
+        Strategy.model_validate_json(self.out.getvalue())
+        self.approve.assert_not_called()
+
+    def test_quiet_terminal(self) -> None:
+        self.args.append("--quiet")
+        with patch.object(self.err, "isatty", return_value=True):
+            self.assertEqual(self.execute(), 0)
+        self.assertNotIn("[1/4]", self.err.getvalue())
+        self.assertIn("report.html", self.err.getvalue())
+        Strategy.model_validate_json(self.out.getvalue())
+
+    def test_native_task_panels_with_offline_model(self) -> None:
+        from crewai import BaseLLM
+
+        plan = self.generate_plan.return_value
+
+        class OfflineModel(BaseLLM):
+            def call(self, *args, **kwargs) -> str:
+                return plan.model_dump_json()
+
+        with (workflow_console(True),
+              patch("foundry_crew.planner.model_for", return_value=OfflineModel(model="fake")),
+              patch("crewai.events.utils.console_formatter.should_suppress_console_output",
+                    return_value=False)):
+            self.assertTrue(all(a["verbose"] for a in agent_definitions().values()))
+            self.assertEqual(generate_plan("Sample lunch brief", "TEST"), plan)
+        self.assertNotIn("verbose", agent_definitions()["head_planner"])
+        self.assertIn("Agent Started", self.err.getvalue())
+        self.assertIn("Final Answer", self.err.getvalue())
+        self.assertEqual(self.out.getvalue(), "")
+
     @patch("foundry_crew.workflow.export", return_value=0)
     def test_optional_export_after_report(self, export) -> None:
+        def save_links(directory: Path, *args, **kwargs) -> int:
+            (directory / "google-folder.txt").write_text("https://drive.google.com/drive/folders/run1")
+            (directory / "google-doc.txt").write_text("https://docs.google.com/document/d/example/edit")
+            (directory / "google-pdf.txt").write_text("https://drive.google.com/file/d/pdf/view")
+            return 0
+
+        export.side_effect = save_links
         self.args.append("--pdf")
         self.assertEqual(self.execute(), 0, self.err.getvalue())
+        display = self.err.getvalue()
+        self.assertIn("Google Drive export verified", display)
+        self.assertIn("Folder: https://drive.google.com/drive/folders/run1", display)
+        self.assertIn("PDF: https://drive.google.com/file/d/pdf/view", display)
+        self.assertTrue(display.strip().endswith("Google Doc: https://docs.google.com/document/d/example/edit"))
+        Strategy.model_validate_json(self.out.getvalue())
         directory, report, pdf = export.call_args.args
         self.assertTrue(pdf)
         self.assertFalse(export.call_args.kwargs["approvals"])
@@ -93,6 +148,7 @@ class WorkflowTests(unittest.TestCase):
               patch("foundry_crew.google_docs.publish") as publish):
             self.assertEqual(self.execute(), 2)
             confirm.assert_called_once()
+            self.assertNotIn("Google Drive export verified", self.err.getvalue())
             publish.assert_not_called()
         self.assertIn("Launch plan", self.report_text())
 
@@ -244,8 +300,11 @@ class WorkflowTests(unittest.TestCase):
         self.generate_plan.assert_not_called()
 
     def test_empty_evidence(self) -> None:
+        self.args.append("--verbose")
         self.research.return_value.findings.clear()
         self.assertEqual(self.execute(), 1)
+        self.assertIn("Strategy Agent skipped", self.err.getvalue())
+        self.assertNotIn("Research Agent -> Analyst", self.err.getvalue())
         metrics = json.loads(next(Path("runs").glob("*/metrics.json")).read_bytes())
         self.assertEqual(metrics["status"], "failed")
         self.analyze.assert_not_called()

@@ -1,11 +1,14 @@
 # Validate the execution profiles
 
 Run these commands from the repository root after the [README setup](../README.md#setup).
-Sections 1-3 check profiles and connectivity. Section 4 runs the Head Planner alone.
+Use the same commands in **Windows PowerShell**, **Windows CMD** and **macOS Terminal (zsh)**.
+Run one line at a time. Sections 1-3 check profiles and connections, 4-7 test
+individual agents, 8 checks orchestration and 9 checks Drive export.
+The dated trials below section 9 are historical results.
 
 ## 1. Check configuration offline
 
-```sh
+```text
 uv run python -m unittest discover -s tests -v
 uv run run_crew
 uv run run_crew --env DEV
@@ -20,7 +23,7 @@ uv run run_crew --env DEV
 
 Start Ollama and confirm the chosen model appears in `ollama list`. Run either command once.
 
-```sh
+```text
 uv run test-connection --env TEST
 uv run python tests/test_models.py --env TEST
 ```
@@ -48,7 +51,11 @@ enter `y`. Compare each returned deployment name to the DEV listing.
 A live check passes when all four expected agents show the correct model and
 `connected` with exit code 0. Each must return nonempty text. Any failed
 agent gives exit code 1, even if the others succeed. Exit code 2 indicates
-cancellation or invalid command arguments. Inspect `$LASTEXITCODE` in PowerShell.
+cancellation or invalid command arguments. Immediately after the command, use the appropriate exit-code check.
+
+| Windows PowerShell | Windows CMD | macOS Terminal |
+| --- | --- | --- |
+| `$LASTEXITCODE` | `echo %ERRORLEVEL%` | `echo $?` |
 
 | Symptom | Action |
 |---|---|
@@ -64,7 +71,7 @@ Record only the profile, agent, model, status and exit code. Keep credentials an
 
 Start local Ollama and check that the TEST model is installed. Run from the repository root.
 
-```powershell
+```text
 uv run python -m foundry_crew.planner --env TEST --brief "Product: lunch delivery. Target market: offices in Boston. Constraints: USD 5000 budget, 8 weeks, no paid ads."
 ```
 
@@ -105,7 +112,7 @@ check missing evidence, unsupported quotes and cancelled approvals.
 
 These commands do not load a model or run an agent. Run them separately.
 
-```powershell
+```text
 uv run python -m foundry_crew.research_tools --mcp https://www.python.org/about/
 uv run python -m foundry_crew.research_tools --serpapi "site:python.org about Python"
 ```
@@ -134,7 +141,7 @@ schema. The second question deliberately asks for information outside the page.
 
 Run this one-off public page check with Ollama running.
 
-```powershell
+```text
 uv run python -m foundry_crew.research --plan plan.json --source https://example.org/ --env TEST
 ```
 
@@ -150,7 +157,7 @@ the source text exactly.
 Use a reviewed single-question business plan and an approved publisher.
 Set `SERPAPI_API_KEY` locally. Run the following command with the chosen hostname.
 
-```powershell
+```text
 uv run python -m foundry_crew.research --plan plan.json --domain www.python.org --env TEST
 ```
 
@@ -164,8 +171,8 @@ the Foundry prompt unless paid inference is authorized.
 ### Limits and troubleshooting
 
 - Exit 0 means at least one finding. Check for gaps even after success. Exit 1 means no verified excerpts or a runtime error. Exit 2 indicates invalid input or cancellation.
-- Use an exact public HTTPS host with no credentials, query or fragment. Redirects, private addresses, PDFs and JavaScript-rendered content are unsupported.
-- Search tries up to five approved HTML pages per question. The reader normalizes up to 60,000 characters and ranks passages within a smaller model input budget. It retains up to three regular excerpts or a directory of source-backed candidate names. Verify the original sources before using the results.
+- Use public HTTPS URLs without credentials. The reader allows selected lookup parameters and strips fragments. General HTTP redirects, private addresses, scanned PDFs without text and JavaScript-only content remain unsupported.
+- Each search pass tries up to five eligible pages per question. HTML and text PDFs are supported. PDF limits are 5 MB and the first 20 pages. The reader normalizes up to 60,000 characters and ranks passages within a smaller model input budget. It retains up to three regular excerpts or a directory of source-backed candidate names. Verify the original sources before using the results.
 - The model selects a numbered sentence. A keyword overlap check can miss synonyms or accept irrelevant text. Human review is required. Unanswered questions do not prove the information is unavailable.
 - If search fails, check the key and quota privately. Check model connectivity for inference errors. Do not share private plans, keys or full search request URLs.
 
@@ -174,7 +181,7 @@ the Foundry prompt unless paid inference is authorized.
 The fixture contains fictional businesses and reserved `.invalid` URLs.
 Do not use it as market evidence. No search key or live website is needed.
 
-```powershell
+```text
 uv run python -m unittest discover -s tests -p test_analyst.py -v
 uv run python -m foundry_crew.analyst --research tests/fixtures/sample_research.json --env TEST
 ```
@@ -241,17 +248,14 @@ the USD 500 cap. Compare new drafts against it without overwriting it.
 
 ### Phase VII-B guardrails
 
-The failures above are the pre-guardrail baseline. To repeat the check in
-PowerShell, use the synthetic report and inspect stderr for rejected attempts.
+The failures above are the pre-guardrail baseline. **Check three spending
+and channel constraints with local Ollama.** Run each line separately on
+Windows or Mac and inspect stderr for rejected attempts.
 
-```powershell
-foreach ($limits in @(
-    '$500 maximum over four weeks, direct outreach only.',
-    '$10,000 maximum over three months, paid advertising.',
-    '$0 advertising budget, partnerships only.'
-)) {
-    uv run python -m foundry_crew.strategy --analysis analysis.json --brief "Launch vegetarian office lunch delivery in Boston. Marketing constraints: $limits"
-}
+```text
+uv run python -m foundry_crew.strategy --env TEST --analysis analysis.json --brief "Launch vegetarian office lunch delivery in Boston. Marketing constraints: USD 500 maximum over four weeks, direct outreach only."
+uv run python -m foundry_crew.strategy --env TEST --analysis analysis.json --brief "Launch vegetarian office lunch delivery in Boston. Marketing constraints: USD 10,000 maximum over three months, paid advertising."
+uv run python -m foundry_crew.strategy --env TEST --analysis analysis.json --brief "Launch vegetarian office lunch delivery in Boston. Marketing constraints: USD 0 advertising budget, partnerships only."
 ```
 
 In one local llama3.2:1b run, direct outreach declared USD 0 across weeks
@@ -283,7 +287,7 @@ Run the offline suite from the repository root. The workflow tests execute
 CrewAI Flow with synthetic evidence and mocked provider calls. They require
 no Ollama server, SerpAPI key or Foundry deployment.
 
-```powershell
+```text
 uv run python -m unittest discover -s tests -p test_workflow.py -v
 ```
 
@@ -307,6 +311,45 @@ failed stage, and 2 indicates invalid arguments or declined approval.
 Rerunning starts a new directory. Saved reports may contain sensitive
 business information. Check report.html and report.md even on a stopped run.
 Google export needs an explicit output flag and a generated strategy.
+
+## 9. Verify Google Docs and PDF
+
+**Offline checks.** Run the first command for browser consent and token refresh
+mocks. Run the second for report rendering, destination checks and duplicate prevention.
+
+```text
+uv run python -m unittest discover -s tests -p test_google_auth.py -v
+uv run python -m unittest discover -s tests -p test_report.py -v
+```
+
+**Live export of existing results.** Complete [Google setup](../README.md#google-sign-in)
+and [export a saved strategy](../README.md#reuse-a-saved-run). This sends report
+content to Drive without a new paid research run. Check the following items.
+
+1. Open `google-doc.txt` and `google-pdf.txt` in the run folder. Follow each
+   link and confirm the files are in the configured folder.
+2. Inspect section titles, table widths, source links, provisional labels and
+   PDF page breaks. Compare `report.pdf` with the Drive copy.
+3. Repeat the same export and confirm the links stay unchanged. For a fresh
+   revision follow the [new revision instructions](../README.md#export-a-report).
+4. If authorization expires, run `uv run google-login`. For folder errors,
+   check the Google account, client, folder ID and write access before retrying.
+   Keep credentials and report links private.
+
+**Separate full integration test.** Use the [one-shot DEV command](../README.md#run-the-four-agent-workflow)
+only when paid inference, searches and the upload are authorized. Confirm
+`metrics.json` records success, then check the files above. A partial report
+without a strategy stays local.
+
+## Recorded trials
+
+### DignityCare and saved-run export
+
+The four-agent DEV run recorded 24 searches, 10 accepted excerpts and eight
+unanswered questions out of twelve. It produced a provisional strategy.
+A separate export from those saved results verified the folder, document
+sections, tables, citation links and an eight-page PDF. This leaves the
+single-command live export and a human accuracy review outstanding.
 
 ### Live diagnostic, December 13, 2026
 
@@ -357,10 +400,10 @@ SerpAPI. No local credentials or raw reports are included here.
   additional offers. The Analyst still reports pricing gaps for those rows.
 
 To reproduce with explicit approval for paid calls, run the following
-from PowerShell. Live menu values and generated results can vary.
+in any supported shell. Live menu values and generated results can vary.
 
-```powershell
-uv run python -m foundry_crew.workflow --env DEV --seller "Boston Barbecue" --source https://www.boston-barbecue.com/boxed-meals --brief 'Target market: Boston office managers. Launch boxed lunch catering. Use exactly these research questions verbatim: What is the Pulled Chicken Boxed Lunch price per person? What is the catering minimum? How many days ahead must orders be placed? Constraints: $500 maximum over four weeks, direct outreach only.'
+```text
+uv run python -m foundry_crew.workflow --env DEV --approvals --seller "Boston Barbecue" --source https://www.boston-barbecue.com/boxed-meals --brief "Target market: Boston office managers. Launch boxed lunch catering. Use exactly these research questions verbatim: What is the Pulled Chicken Boxed Lunch price per person? What is the catering minimum? How many days ahead must orders be placed? Constraints: USD 500 maximum over four weeks, direct outreach only."
 ```
 
 After human approval of the gaps, the standalone GPT-5 mini Strategy Agent

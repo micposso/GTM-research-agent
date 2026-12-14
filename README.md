@@ -7,73 +7,106 @@ The Strategy Agent reads a brief and saved analysis. Run the agents independentl
 or together through the sequential CrewAI Flow. Completed runs include local
 reports and support opt-in Google Docs export. See the [project checklist](TODO.md).
 
-## Capstone submission status
+## Start here on Windows or macOS
 
-Reviewed December 13, 2026. The assignment requires independent CrewAI and
-n8n implementations. See the [architecture](docs/architecture.md) and
-[test runs and debugging notes](docs/validation.md).
+**First time?** Follow [Setup](#setup), then [Google sign-in](#google-sign-in)
+if you want Drive exports. **Already configured?** Open the project folder in
+Windows PowerShell, Windows Command Prompt (CMD) or macOS Terminal (zsh).
+All commands marked `text` work in all three shells. Copy one command at a time.
 
-| Required submission | Evidence in this repository | Work remaining |
+| Goal | What runs | What gets saved |
 | --- | --- | --- |
-| CrewAI uv project | Python package, uv.lock, four agents, Flow, tests, reports and metrics | Validate multi-source research and live Google export |
-| Exported n8n workflow JSON | No export found | Verify Ubuntu setup, connect MCP, execute each node through Docs Writer, remove credentials and export |
-| Sample Google Doc | No document link found | Generate a linked GTM report, check formatting and citations, test the PDF option |
-| CrewAI chatbot screenshots | No screenshots found | Capture a real interaction showing the brief, results and document link |
-| README | Setup, architecture links, test instructions and known failures | Add Ubuntu/n8n setup, artifact links and measured comparison results |
-
-### Results against the rubric
-
-The GPT-5.5 direct-page run and the external search check tested different
-paths. Neither establishes final acceptance for both implementations.
-
-| Measure | Target | Evidence so far |
-| --- | --- | --- |
-| Linked answers | At least 90% | Direct menu 3/3. External search 0/1. Review whether each cited passage answers its question. |
-| Source quality | At least 80% primary or top-tier, zero broken links | The three direct answers share one first-party URL. Check all final document links and classify sources. |
-| Latency | Under 15 minutes | 337 seconds to strategy JSON including review. Time through document creation is unknown. |
-| Strategy | Human rating at least 4/5 | Score clarity, feasibility and differentiation. Approval to continue is not a score. |
-| Reproducibility | At least 80% consistent facts | Repeat the same fixed brief and compare agreed facts against expected answers. |
-| Cost | Within agreed per-run cap | Set the API cap and record actual usage. The $500 marketing budget is separate. |
-
-For comparison, run the same brief and expected facts on both systems.
-Record linked answers, source checks, elapsed time, spend, successful
-runs out of attempts, repeated facts and human scores. Keep failures in
-the comparison. No n8n measurements are available here yet.
+| [Full run with Google export](#run-the-four-agent-workflow) | All four agents, paid Foundry and MCP search | Local reports, Google Doc and PDF when strategy succeeds |
+| [Local reports only](#run-without-google-export) | Same paid agents and search | Local reports only |
+| [Reuse an existing run](#reuse-a-saved-run) | Report writer only, no searches or model calls | Regenerate local files or export to Drive |
+| [Check configuration](#choose-a-profile) | List assignments or test connections | Terminal output |
+| [Test offline](#tests) | Mocked tests | Pass or failure summary |
 
 ## Run the four-agent workflow
 
-To enter a brief directly in the terminal with Foundry and external MCP search,
-run the following from the project root after setup.
+**Full run with Google Doc and PDF.** This sends your brief and research to
+Foundry, searches via MCP and uploads the report to your configured Drive folder.
+On the original setup the destination is **My Drive / GTM Research Reports**.
 
-```powershell
+```text
+uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2 --google-doc --pdf
+```
+
+Paste your brief directly when prompted. Press **Enter twice** (Return twice
+on Mac). Avoid blank lines inside the brief. Dollar amounts are safe here.
+Do not enter a shell variable such as `$brief`. No prompt file is needed.
+
+| Option | Effect |
+| --- | --- |
+| `--env DEV` | Use the configured Microsoft Foundry deployments. Omitting it selects local Ollama TEST. |
+| `--mcp-search` | Start the sibling search server. Searches may incur charges in either profile. |
+| `--search-limit 22` | Allow up to 22 initial and alternate searches combined. Default 5. |
+| `--retry-searches 2` | Allow up to two more searches for gaps. Default 0. |
+| `--google-doc` | Upload a native Google Doc. Without `--pdf`, skip the PDF. |
+| `--pdf` | Include the Google Doc and save a PDF locally and on Drive. |
+| `--approvals` | Pause for human review before paid calls, discovered hosts, gaps and uploads. Omit for unattended execution. |
+| `--quiet` | Hide native CrewAI panels and handoff messages. Keep file paths, warnings and approval prompts. |
+| `--verbose` | Request the native panels and handoffs even when redirecting standard error. |
+
+### Watch the agents work
+
+In Windows PowerShell, CMD and macOS Terminal the full workflow shows
+CrewAI Flow, task, agent and final answer panels automatically when standard
+error is a terminal. The workflow adds handoff summaries between stages.
+For example, a successful run might include these lines.
+
+```text
+[1/4] Head Planner  |  Building research questions
+[2/4] Head Planner -> Research Agent  |  plan.json  |  12 questions
+[3/4] Research Agent -> Analyst  |  research.json  |  10 findings, 8 unanswered questions
+[4/4] Analyst -> Strategy Agent  |  analysis.json  |  0 offers, 8 gaps
+Strategy Agent -> Report Writer  |  strategy.json  |  HTML and Markdown
+Report Writer -> Google Drive  |  Google Doc and PDF
+```
+
+The Research Agent may run a task for each readable page. Watch the question
+and search counters during long searches. The report writer is a workflow step.
+The Drive step appears only for requested exports. Check the final report path
+and status after the Flow ends, since export runs after the agent steps.
+
+**Classroom demos.** Use a fictional brief. Native panels can display task
+inputs, source excerpts and answers. Standard error carries progress. Redirecting
+it to a file disables panels by default. Standard output still carries the final
+strategy JSON, which can include the brief even with `--quiet`. Neither display
+flag changes spending approvals.
+
+### Run without Google export
+
+**Same research budget, local output.** Omit both upload flags.
+
+```text
+uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2
+```
+
+**Shorter run with default search limits.**
+
+
+```text
 uv run python -m foundry_crew.workflow --env DEV --mcp-search
 ```
 
-Type or paste the brief without blank lines between paragraphs. Press Enter
-twice at the end. The first blank line ends input. **The workflow runs
-unattended by default.** DEV uses paid Foundry inference, and either search
-mode can use paid searches even in TEST. MCP mode reads eligible public
-pages on discovered hosts automatically. Only request Google uploads with
-`--google-doc` or `--pdf` when you intend to send the report to Drive.
+The workflow runs unattended after brief entry. Both search modes can incur
+charges even in TEST. Standalone commands retain their own prompts. The
+terminal prints the run directory and local HTML report path.
 
-Append `--approvals` for confirmation before Foundry, searches, discovered
-hosts, continuing with gaps and requested uploads. Standalone diagnostics
-and individual agent commands retain their own prompts.
-The terminal prints the run directory and local HTML report path.
-You can still pass `--brief` for scripted runs.
-To load a saved UTF-8 brief from Command Prompt or PowerShell, use
+**Scripted input.** You can still pass `--brief` for scripted runs.
+To load a saved UTF-8 brief in any supported shell, use
 `uv run python -m foundry_crew.workflow --env DEV --mcp-search --brief-file "runs/my brief.txt"`.
 
-After setup, start Ollama and replace the example URL with a relevant public
-HTTPS page containing competitor offers. In PowerShell, use single quotes
-around the brief to preserve dollar amounts.
+**Single-page TEST run without paid search.** After setup, start Ollama and replace the example URL with a relevant public
+HTTPS page containing competitor offers. Use double quotes and write amounts as USD for portable inline examples.
 
-```powershell
-uv run python -m foundry_crew.workflow --source https://example.com/menu --brief 'Launch vegetarian office lunch delivery in Boston. $500 maximum over four weeks, direct outreach only.'
+```text
+uv run python -m foundry_crew.workflow --source https://example.com/menu --brief "Launch vegetarian office lunch delivery in Boston. USD 500 maximum over four weeks, direct outreach only."
 ```
 
 TEST uses local models and fetches the supplied page over the network.
-For a seller's own menu, optionally add `--seller 'Business Name'` to
+For a seller's own menu, optionally add `--seller "Business Name"` to
 `--source`. Confirm the publisher yourself. The flow checks that the exact
 name and each quote occur on the page, then keeps the name separately as
 `page_seller`. This text check cannot establish ownership. Use trusted
@@ -87,11 +120,27 @@ the saved evidence before acting on the plan. A strategy with gaps is labeled
 provisional. Without any evidence the run skips strategy and saves a partial
 report. See [workflow validation](docs/validation.md#8-validate-the-four-agent-flow).
 
+### What each output contains
+
+| File inside `runs/gtm-*/` | Purpose |
+| --- | --- |
+| `plan.json` | Planner questions, objectives, constraints and proposed queries |
+| `research.json` | Source URLs, excerpts, organizations and unanswered questions |
+| `analysis.json` | Analyst comparisons, market findings and evidence gaps |
+| `strategy.json` | GTM recommendations, launch actions and provisional status |
+| `report.html`, `report.md` | Local readable reports, including partial results |
+| `metrics.json` | Run status, timings, search counts and estimated model cost |
+| `google-doc.txt` | Link to the exported Google Doc |
+| `google-folder.txt` | Link to this run's dated Google Drive subfolder for new exports |
+| `report.pdf`, `google-pdf.txt` | Local PDF snapshot and link to its Drive copy |
+
+Skipped stages and unrequested exports have no corresponding files.
+
 ### Workflow metrics
 
 `metrics.json` records the outcome, stage durations, model deployment names,
 reported input and output tokens, search attempts and estimated model spend.
-Elapsed time starts at flow construction after initial DEV consent. Active
+Elapsed time starts at flow construction after any initial DEV consent. Active
 time subtracts subsequent approvals. A skipped model has no deployment name.
 Research counts distinguish links selected per query, distinct readable or
 empty pages, missing selections, rejected excerpts and unanswered questions.
@@ -117,15 +166,20 @@ Use the direct SerpAPI route for that requirement in CrewAI and configure
 SerpAPI in n8n unless the instructor accepts the alternative.
 Check the handshake and tool schema without paying for a search.
 
-```powershell
+```text
 uv run python -m foundry_crew.mcp_client
 ```
 
-Choose one of these examples. Both can spend search credits even with local Ollama.
+**Research only.** Use a saved plan with local Ollama and paid MCP search.
 
-```powershell
+```text
 uv run python -m foundry_crew.research --mcp-search --plan plan.json
-uv run python -m foundry_crew.workflow --mcp-search --brief 'Compare boxed lunch catering for Boston office managers. Ask a separate pricing question per competitor. Plan four weeks of direct outreach with a $500 cap.'
+```
+
+**Full TEST workflow.** Use local Ollama and paid MCP search with an inline brief.
+
+```text
+uv run python -m foundry_crew.workflow --mcp-search --brief "Compare boxed lunch catering for Boston office managers. Ask a separate pricing question per competitor. Plan four weeks of direct outreach with a USD 500 cap."
 ```
 
 The client selects up to five queries by default and calls
@@ -154,15 +208,8 @@ The optional `--retry-searches 2` allows up to two more queries in a final
 pass (default zero, maximum five). An incomplete directory remains unresolved. Declining
 the retry keeps initial findings. More pages may increase model charges.
 
-For example, 11 questions with the limits below can trigger 11 initial searches,
-up to 11 alternate searches and up to two extra searches.
-
-```text
-uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2
-```
-
-Paste your brief and press Enter twice. The workflow then runs unattended.
-Append `--approvals` to the command above if you want human review.
+With the [full command](#run-the-four-agent-workflow), 11 questions can
+trigger 11 initial searches, up to 11 alternate searches and two extra searches.
 
 For diagnostics, open `metrics.json` and inspect `stages.research_agent`.
 `research_counts` tracks rejection reasons and the final unanswered count.
@@ -170,7 +217,25 @@ For diagnostics, open `metrics.json` and inspect `stages.research_agent`.
 links, selected links, readable pages, empty model selections and accepted
 excerpts across passes. Missing counters mean zero.
 
-### Write a GTM report
+## Reuse a saved run
+
+**Find the latest run.** Use the folder printed by the workflow or list the
+folders below, newest first. Replace `gtm-EXAMPLE` with that folder name in
+every example. The earlier DignityCare run was `gtm-bt5ihrmn` on the original machine.
+
+| Action | Windows PowerShell | Windows CMD | macOS Terminal |
+| --- | --- | --- | --- |
+| List runs | `Get-ChildItem runs -Directory \| Sort-Object LastWriteTime -Descending` | `dir runs /ad /o-d /b` | `ls -td runs/gtm-*/` |
+| Open HTML | `Invoke-Item runs/gtm-EXAMPLE/report.html` | `start "" "runs\gtm-EXAMPLE\report.html"` | `open runs/gtm-EXAMPLE/report.html` |
+
+**Export a saved strategy to Google Docs and PDF.** Requires [Google setup](#google-sign-in).
+Confirm the standalone upload with `y`. This does not repeat research or inference.
+
+```text
+uv run python -m foundry_crew.report --run runs/gtm-EXAMPLE --google-doc --pdf
+```
+
+**Rebuild local reports only.**
 
 Workflows save `report.md` and `report.html` beside the JSON. Runs that stop
 before strategy generation keep a local partial report with available stages
@@ -183,10 +248,51 @@ uv run python -m foundry_crew.report --run runs/gtm-EXAMPLE
 Replace the example path with the actual run folder. Review the brief,
 quotes, proposed actions and gaps locally first. For Google export:
 
-1. Enable the Google Drive and Google Docs APIs for your Google Cloud project.
-   Authorize a Google user for the `https://www.googleapis.com/auth/drive.file`
-   scope. Supply a short-lived OAuth access token through `GOOGLE_ACCESS_TOKEN`
-   in the local environment. Keep credentials out of source control.
+### Google sign-in
+
+1. In the same Google Cloud project, enable the [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)
+   and [Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com).
+   Configure Google Auth Platform branding and audience. For an external
+   app in testing, add your Google account as a test user.
+2. Under [Clients](https://console.cloud.google.com/auth/clients), create a
+   **Desktop app** client. Download its JSON to `.google/client.json` in
+   the repository root. Create the folder if needed.
+3. **Authorize this computer.** Run the following from the repository root.
+
+   ```text
+   uv run google-login
+   ```
+
+   Choose the account that should own the reports and approve the browser prompt. This requests
+   [drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+   Sign-in alone uploads nothing.
+
+The exporter refreshes access using `.google/token.json` without opening a
+browser. Keep both files private. Repeat login if consent expires or is revoked.
+Leave `GOOGLE_ACCESS_TOKEN` unset unless supplying a short-lived manual override.
+To disconnect locally, remove the cached token and any override.
+
+### Export a report
+
+Set the destination in `.google/folder-id` (plain folder ID) or override it
+with `GOOGLE_DRIVE_FOLDER_ID` in `.env`. Use just the ID after `/folders/` in the Drive URL. On a new machine, sign in with the same account and Desktop client and configure the destination again. Keep the client and token files out of Git. Use a writable folder accessible to this OAuth
+client under `drive.file`. The exporter checks the folder before uploading
+and never falls back to My Drive's root.
+
+Each new export creates one subfolder under the configured destination,
+for example `2026-12-13 20-24-14 -0500 - gtm-example`. The date and time
+use the exporting computer's local clock and UTC offset at first upload.
+Retries reuse that folder. Earlier exports stay in their original location.
+After verification, the terminal prints the folder link if available, the
+requested PDF link and the Google Doc link last. Check these lines after the JSON.
+
+1. Use an existing run to test export without repeating research.
+
+   ```text
+   uv run python -m foundry_crew.report --run runs/gtm-EXAMPLE --google-doc
+   ```
+
+   Substitute your run folder for `runs/gtm-EXAMPLE`.
 2. Append `--google-doc` to either the workflow or report command. Add
    `--pdf` for a Drive PDF export. A strategy is required for upload.
    The standalone report command prompts before upload. The workflow
@@ -194,19 +300,38 @@ quotes, proposed actions and gaps locally first. For Google export:
 3. The writer imports HTML as a native Google Doc in the authorized user's
    Drive. It records the link in `google-doc.txt`, checks headings, tables
    and source hyperlinks through the Docs API and optionally saves
-   `report.pdf`. It does not modify sharing permissions. Open the link to
-   check layout and source availability. No live Google export has been
-   verified yet.
+   `report.pdf` locally and in the same Drive folder. The PDF link is saved
+   in `google-pdf.txt`. The exporter leaves folder sharing unchanged.
 
-Subsequent exports in the same folder validate the recorded Doc and reuse
-it for PDF export. They do not update its content. For a new revision, copy
+Subsequent exports from the same run validate the recorded Doc and reuse
+the saved PDF snapshot if present. They do not update either file. For a new revision, copy
 the matching analysis and strategy JSON files to a fresh folder.
 
 ## Setup
 
-Use Python 3.12 and run `uv sync --locked` from the repository root.
-Keep your existing `.env`. For a new setup, copy `.env.example` to `.env`
-and fill in only the settings needed for your profile. Shell values take precedence.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and use Python 3.12.
+Choose your shell below. Adjust the example checkout path. Run one row at a time.
+The copy commands preserve existing settings. The Google folder is optional for local runs.
+
+| Task | Windows PowerShell | Windows CMD | macOS Terminal (zsh) |
+| --- | --- | --- | --- |
+| Open project | `Set-Location "C:\dev\SIMPLI\GTM-research-agent"` | `cd /d "C:\dev\SIMPLI\GTM-research-agent"` | `cd "$HOME/dev/SIMPLI/GTM-research-agent"` |
+| Create settings if missing | `if (!(Test-Path .env)) { Copy-Item .env.example .env }` | `if not exist .env copy .env.example .env` | `cp -n .env.example .env` |
+| Edit local settings | `notepad .env` | `notepad .env` | `nano .env` |
+| Prepare private Google folder | `New-Item -ItemType Directory -Force .google` | `if not exist .google mkdir .google` | `mkdir -p -m 700 .google` |
+
+**Install the locked project dependencies** from the project directory in any shell.
+
+```text
+uv sync --locked
+```
+
+Choose [local Ollama](#run-test-with-local-ollama-default) or [Microsoft Foundry](#run-dev-with-microsoft-foundry).
+Shell values override `.env`. For [MCP search](#discover-sources-using-the-external-search-mcp),
+place `search-MCP` alongside this repository and set `SEARCHAPI_API_KEY` in
+that project's own `.env`. For a different checkout, set `SEARCH_MCP_DIR`
+in this project's `.env` to an absolute path such as `C:/dev/SIMPLI/search-MCP`
+or `/Users/yourname/dev/SIMPLI/search-MCP`. Run the handshake before a paid search.
 
 ## Choose a profile
 
@@ -223,8 +348,15 @@ Start Ollama and use `ollama list` to check installed models. All agents use
 `OLLAMA_MODEL` (default `llama3.2:1b`) at the local `OLLAMA_BASE_URL`.
 Use a locally installed model. A failed request never switches to Foundry.
 
-```sh
+**List assigned models without inference.**
+
+```text
 uv run run_crew --env TEST
+```
+
+**Check connectivity.** Send one local Ollama request per agent.
+
+```text
 uv run test-connection --env TEST
 ```
 
@@ -240,8 +372,15 @@ individually with `HEAD_PLANNER_MODEL`, `RESEARCH_AGENT_MODEL`,
 `ANALYST_AGENT_MODEL=foundry/analysis` selects the deployment named
 `analysis`. Blank overrides use the shared deployment.
 
-```sh
+**List assigned models without inference.**
+
+```text
 uv run run_crew --env DEV
+```
+
+**Check connectivity.** Approving this sends four paid requests to Foundry.
+
+```text
 uv run test-connection --env DEV
 ```
 
@@ -252,17 +391,32 @@ check its deployment override and the shared Foundry settings in `.env`.
 
 ## Tests
 
+**Run all offline tests with mocked services.**
+
+```text
+uv run python -m unittest discover -s tests
+```
+
 See the [validation guide](docs/validation.md) for pass criteria, example output
 and troubleshooting. To verify the default locally, run `uv run test-connection`
 without a profile. To check DEV without spending money, run
 `uv run run_crew --env DEV` to inspect assignments only.
 
-Run `uv run python -m unittest discover -s tests` for offline tests with mocked
-connections. Running `uv run python tests/test_models.py --env TEST` directly
+Running `uv run python tests/test_models.py --env TEST` directly
 performs the same live checks as `test-connection`. Both accept TEST or DEV
 and default to TEST. Each result shows the agent, model and status.
 Exit codes are 0 for all connected, 1 for any failed check and 2 for cancellation
 or invalid arguments.
+
+## Run the Head Planner independently
+
+**Generate a research plan with local Ollama.** Copy the JSON output into
+a UTF-8 `plan.json` for the standalone Research Agent. Full workflow runs
+save this file automatically.
+
+```text
+uv run python -m foundry_crew.planner --env TEST --brief "Launch office lunch delivery in Boston with a USD 500 marketing budget for four weeks."
+```
 
 ## Run the Research Agent independently
 
@@ -272,8 +426,15 @@ Save the Head Planner's JSON as a UTF-8 file named `plan.json`. Review the plan
 before sharing any content with an external service. Run one of these commands
 from the repository root with your chosen public URL or publisher hostname.
 
-```powershell
+**Read one public page with local inference and no search charge.**
+
+```text
 uv run python -m foundry_crew.research --plan plan.json --source https://www.python.org/about/ --env TEST
+```
+
+**Search one domain using paid SerpAPI and local inference.**
+
+```text
 uv run python -m foundry_crew.research --plan plan.json --domain www.python.org --env TEST
 ```
 
@@ -287,7 +448,7 @@ Inspect the JSON findings and unanswered questions. Review excerpts in context b
 
 Start Ollama and try the fictional sample first.
 
-```powershell
+```text
 uv run python -m foundry_crew.analyst --env TEST --research tests/fixtures/sample_research.json
 ```
 
@@ -303,7 +464,7 @@ Foundry deployment. See [Analyst validation](docs/validation.md#6-validate-the-a
 Use the synthetic Analyst report at the repository root. Supply the original
 business goal and constraints separately because the report omits the brief.
 
-```powershell
+```text
 uv run python -m foundry_crew.strategy --analysis analysis.json --brief "Pilot vegetarian lunch delivery for office managers in Boston over four weeks using direct outreach."
 ```
 
@@ -315,3 +476,36 @@ Review spending, timing, and channel choices before using a generated plan.
 The Strategy Agent checks declared spend, timing and channel fields for
 [supported brief formats](docs/validation.md#phase-vii-b-guardrails).
 It can request two corrections. DEV approval covers up to three paid drafts.
+
+## Capstone submission status
+
+Reviewed December 13, 2026. The assignment requires independent CrewAI and
+n8n implementations. See the [architecture](docs/architecture.md) and
+[test runs and debugging notes](docs/validation.md).
+
+| Required submission | Evidence in this repository | Work remaining |
+| --- | --- | --- |
+| CrewAI uv project | Python package, uv.lock, four agents, Flow, tests, reports and metrics | Review evidence coverage and test a combined run with export |
+| Exported n8n workflow JSON | No export found | Verify Ubuntu setup, connect MCP, execute each node through Docs Writer, remove credentials and export |
+| Sample Google Doc | DignityCare Doc and PDF exported from a saved run, links stored locally | Review layout and sharing before submission |
+| CrewAI chatbot screenshots | No screenshots found | Capture a real interaction showing the brief, results and document link |
+| README | Setup, architecture links, test instructions and known failures | Add Ubuntu/n8n setup, artifact links and measured comparison results |
+
+### Results against the rubric
+
+The GPT-5.5 direct-page run and the external search check tested different
+paths. Neither establishes final acceptance for both implementations.
+
+| Measure | Target | Evidence so far |
+| --- | --- | --- |
+| Linked answers | At least 90% | Direct menu 3/3. DignityCare MCP 4/12 marked answered. Review whether each cited passage answers its question. |
+| Source quality | At least 80% primary or top-tier, zero broken links | The three direct answers share one first-party URL. Check all final document links and classify sources. |
+| Latency | Under 15 minutes | 337 seconds to strategy JSON including review. Time through document creation is unknown. |
+| Strategy | Human rating at least 4/5 | Score clarity, feasibility and differentiation. Approval to continue is not a score. |
+| Reproducibility | At least 80% consistent facts | Repeat the same fixed brief and compare agreed facts against expected answers. |
+| Cost | Within agreed per-run cap | Set the API cap and record actual usage. The $500 marketing budget is separate. |
+
+For comparison, run the same brief and expected facts on both systems.
+Record linked answers, source checks, elapsed time, spend, successful
+runs out of attempts, repeated facts and human scores. Keep failures in
+the comparison. No n8n measurements are available here yet.

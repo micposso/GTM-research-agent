@@ -4,7 +4,7 @@
 
 **Problem.** Product teams spend days gathering market information, comparing prices and drafting launch plans. When evidence is scattered, reviewers struggle to check claims or explain why a recommendation changed.
 
-**Current implementation.** Four CrewAI agents use local Ollama or Microsoft Foundry. The Flow saves JSON for planning, research, analysis and strategy. The target deliverable is a Google Doc with research, comparisons and a go-to-market (GTM) plan. The independent n8n implementation needs separate validation.
+**Current implementation.** Four CrewAI agents use local Ollama or Microsoft Foundry. The Flow saves JSON for planning, research, analysis and strategy. The report writer generates local HTML and Markdown and can export a Google Doc and PDF. See the [Windows and macOS run instructions](../README.md#start-here-on-windows-or-macos). The independent n8n implementation needs separate validation.
 
 **Business value.** A consistent report helps decision-makers compare options, challenge assumptions and decide where to invest their launch budget.
 
@@ -24,7 +24,7 @@
 
 | Agent | Responsibilities | Inputs | Expected outputs |
 |---|---|---|---|
-| Head Planner | Set the scope, coordinate tasks, check evidence and assemble the report | Business brief, then the other agents' work | Research questions and final Google Doc |
+| Head Planner | Set scope, objectives, constraints and search queries | Business brief | Structured research plan |
 | Research Agent | Find relevant information, verify claims and flag gaps | Brief and research questions | Answers with dated sources and unresolved questions |
 | Analyst Agent | Compare competitors, assess pricing and identify opportunities and risks | Brief and sourced answers | Competitor table, pricing comparison and market findings |
 | Strategy Agent | Turn findings into a practical launch proposal | Business goals, constraints and analysis | GTM plan with actions, timing, success measures and assumptions |
@@ -58,7 +58,9 @@ another model call, including when a run stops early.
 | Microsoft Foundry | Provide the language model agents use to interpret information and draft content. |
 | MCP (Model Context Protocol) | Connect the Research Agent to approved tools that read public web pages. |
 | Search | Direct domain searches use SerpAPI. The separate STDIO search server uses SearchApi.io. Both routes read original pages before citing them. |
-| Google Docs API | Create the report, format tables and links, and check that the document was saved correctly. |
+| Google Drive API | Import HTML as a native Google Doc in the configured folder. Optionally export the PDF to the same folder and the local run directory. |
+| Google Docs API | Check section titles, table count and source hyperlinks after upload. |
+| Desktop OAuth | Use `uv run google-login` once per setup. Refresh access automatically while consent is valid. |
 
 ## 6. Non-Functional Requirements
 
@@ -92,5 +94,5 @@ Before implementation, agree on the following decisions.
 - Which markets and competitors should the first release cover?
 - Which publishers qualify as authoritative, and how recent must pricing evidence be?
 - Which MCP research tools are available, and what is the spending limit per run?
-- Who owns the Google Docs destination, and who may view the report?
+- Which reviewers should receive access to the configured Drive folder? Export preserves existing sharing settings.
 - Who reviews the strategy, selects key facts for repeat testing and resolves evidence gaps?

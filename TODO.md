@@ -2,13 +2,15 @@
 
 The capstone requires **two independent implementations**, CrewAI and n8n, evaluated on the same business briefs. A checked item means that specific deliverable or check is complete. See [architecture](docs/architecture.md) and [validation](docs/validation.md).
 
+See the [Windows and macOS commands](README.md#start-here-on-windows-or-macos) and [export checks](docs/validation.md#9-verify-google-docs-and-pdf).
+
 ## Submission priorities
 
 Use the [five submission artifacts and KPI table](README.md#capstone-submission-status)
 as the acceptance checklist. The phases below track engineering work.
 
 1. Pick a fixed brief, expected facts and an API spending cap. Resolve the SerpAPI provider requirement.
-2. Turn the existing JSON into one cited report with competitor and price tables, SWOT, 4P/7P and GTM actions. Retain Markdown, write to Google Docs, validate the output and offer PDF. Capture a chatbot interaction.
+2. Review the exported Google Doc and PDF for visual layout, source quality and missing evidence. Capture a chatbot interaction.
 3. Build the equivalent n8n workflow on Ubuntu, verify MCP with curl where supported, test each node and export the workflow JSON.
 4. Mock Docs and tool calls, record costs, latency, retries and failures, repeat the same scenario in both systems, collect human scores and publish the comparison in README.
 
@@ -16,7 +18,7 @@ as the acceptance checklist. The phases below track engineering work.
 
 - [x] Define objectives, requirements, four roles, sequential handoffs and success criteria.
 - [x] Document the workflow in Mermaid and identify open decisions.
-- [ ] Agree on the per-run budget, approved publishers, Google Docs destination and reviewers.
+- [ ] Agree on the per-run budget, approved publishers and reviewers.
 
 ## Phase II | CrewAI foundation
 
@@ -38,7 +40,7 @@ as the acceptance checklist. The phases below track engineering work.
 ## Phase V | Research Agent
 
 - [x] Read a saved plan independently and return dated evidence IDs, links, source excerpts and unanswered questions.
-- [x] Implement a local MCP page reader and SerpAPI discovery with explicit spending approval.
+- [x] Implement a local MCP page reader and SerpAPI discovery with optional workflow approvals and standalone spending prompts.
 - [x] Test MCP and SerpAPI separately with mocked external responses.
 - [x] Verify a public page through MCP and local Ollama, including an unanswered question.
 - [ ] Validate a live SerpAPI search after configuring the key and approving charges.
@@ -69,7 +71,7 @@ as the acceptance checklist. The phases below track engineering work.
 - [x] Retain partial reports and label strategies based on incomplete evidence.
 - [x] Test offline handoffs, citations, empty evidence and declined approvals.
 - [x] Complete one direct-page GPT-5.5 run through strategy JSON.
-- [ ] Validate a multi-source run through document creation.
+- [ ] Validate a single command from brief through Drive export. The saved-run export was tested separately.
 
 ## Phase IX | External search MCP integration
 
@@ -77,7 +79,7 @@ as the acceptance checklist. The phases below track engineering work.
 - [x] Route standalone and workflow research through bounded MCP searches.
 - [x] Test mocked search responses, page reads, caching and cancellation.
 - [x] Verify SearchApi.io returns results via MCP and inspect the two eligible pages. No qualifying price was found.
-- [ ] Demonstrate a linked answer from a discovered page and validate the required SerpAPI path.
+- [ ] Validate the required SerpAPI path separately from the SearchApi.io MCP run.
 - [ ] Run a multi-competitor brief through the four agents and review citation coverage.
 
 ## Remaining CrewAI work
@@ -86,7 +88,8 @@ as the acceptance checklist. The phases below track engineering work.
 - [x] Add optional Google Docs import, post-write checks and PDF export with mocked tests.
 - [ ] Retain timestamped source snapshots where permitted.
 - [ ] Add bounded retries, caching, safe logs, latency and cost tracking, token limits and budget enforcement.
-- [ ] Export a structured Google Doc, verify formatting and links, and offer PDF export.
+- [x] Export a saved DignityCare run to GTM Research Reports and verify Doc sections, tables, source links and PDF content.
+- [ ] Review page breaks, table layout, source accuracy and sharing before submission.
 - [ ] Run end-to-end tests and capture the CrewAI chatbot demo.
 
 ## Independent n8n implementation

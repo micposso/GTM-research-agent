@@ -196,7 +196,7 @@ def partial_report(directory: Path, reason: str = "", brief: str = "") -> Report
 
 def export(directory: Path, doc: Report, pdf: bool, *, approvals: bool = True) -> int:
     from .google_docs import publish
-    from .settings import google_access_token
+    from .settings import google_access_token, google_folder_id
 
     try:
         token = google_access_token()
@@ -206,13 +206,25 @@ def export(directory: Path, doc: Report, pdf: bool, *, approvals: bool = True) -
     if approvals and not approve("Upload the brief, analysis, evidence and plan to your Google Drive?"):
         return 2
     try:
-        url = publish(directory, doc.links, token, pdf)
+        publish(directory, doc.links, token, pdf, google_folder_id())
+    except ValueError as exc:
+        print(f"Google export failed. {exc}", file=sys.stderr)
+        return 1
     except Exception:
         print("Google export failed. Check OAuth, permissions and document validation. "
               "If google-doc.txt exists, inspect that document before retrying.", file=sys.stderr)
         return 1
-    print(url, file=sys.stderr)
     return 0
+
+
+def confirm_export(directory: Path, pdf: bool) -> None:
+    """Show links after all other terminal output, only for a verified export."""
+    print("\nGoogle Drive export verified", file=sys.stderr)
+    for label, filename in (("Folder", "google-folder.txt"), ("PDF", "google-pdf.txt"),
+                            ("Google Doc", "google-doc.txt")):
+        path = directory / filename
+        if path.is_file() and (label != "PDF" or pdf):
+            print(f"{label}: {path.read_text(encoding='utf-8').strip()}", file=sys.stderr, flush=True)
 
 
 def main() -> int:
@@ -225,11 +237,16 @@ def main() -> int:
         doc = render(args.run)
     except (ValueError, OSError):
         parser.error("Choose a run with readable, matching stage files.")
-    print(args.run / "report.html")
+    print(args.run / "report.html", flush=True)
     if (args.google_doc or args.pdf) and not (args.run / "strategy.json").is_file():
         print("Partial research saved locally. Export requires a strategy.", file=sys.stderr)
         return 1
-    return export(args.run, doc, args.pdf) if args.google_doc or args.pdf else 0
+    if not (args.google_doc or args.pdf):
+        return 0
+    status = export(args.run, doc, args.pdf)
+    if status == 0:
+        confirm_export(args.run, args.pdf)
+    return status
 
 
 if __name__ == "__main__":

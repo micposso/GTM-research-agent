@@ -69,9 +69,25 @@ def search_mcp_dir() -> Path:
     return path
 
 
+def google_directory() -> Path:
+    return Path.cwd() / ".google"
+
+
+def google_folder_id() -> str:
+    load_dotenv(Path.cwd() / ".env")
+    folder = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "").strip()
+    path = google_directory() / "folder-id"
+    if not folder and path.is_file():
+        folder = path.read_text(encoding="utf-8").strip()
+    if not folder or folder == "root" or not folder.isascii() or not folder.replace(
+            "-", "").replace("_", "").isalnum():
+        raise ValueError("Set GOOGLE_DRIVE_FOLDER_ID to an accessible report folder ID.")
+    return folder
+
+
 def google_access_token() -> str:
+    from .google_auth import cached_token
+
     load_dotenv(Path.cwd() / ".env")
     token = os.getenv("GOOGLE_ACCESS_TOKEN", "").strip()
-    if not token:
-        raise ValueError("Set GOOGLE_ACCESS_TOKEN for Google Docs export.")
-    return token
+    return token or cached_token(google_directory())

@@ -8,24 +8,25 @@ Read `docs/architecture.md` for the four-agent market research and go-to-market 
 
 ## Development Commands
 
-Run these commands from the repository root with uv installed.
+Run these commands from the repository root with uv installed. Use the [Windows PowerShell, Windows CMD and macOS Terminal setup](README.md#setup). Label each new example with its purpose, shell, potential charges and outputs. Keep shared commands on one line.
 
 - `uv sync --locked` prepares the local environment using the committed lockfile.
 - `uv build` builds the source distribution and wheel in `dist/`.
-- `uv run test-connection` checks the configured Foundry deployment.
-- `uv run run_crew "office lunch delivery"` runs the starter crew with a sample topic.
-
-The last two commands contact Foundry and may incur charges. Use them only when live testing is authorized.
+- `uv run run_crew --env DEV` lists the configured Foundry deployments without calling them.
+- `uv run test-connection --env TEST` checks local Ollama connections.
+- `uv run test-connection --env DEV` requests approval for four potentially billable Foundry calls. Run only when authorized.
+- `uv run python -m foundry_crew.mcp_client` checks the search server without sending a query.
+- `uv run google-login` opens browser consent and saves local credentials. See [Google sign-in](README.md#google-sign-in).
 
 ## Run the full workflow
 
-For an authorized live run, use the following command from the repository root. Foundry and MCP searches may incur charges.
+For an authorized live run with local output only, use the following command from the repository root. Foundry and MCP searches may incur charges.
 
 ```text
 uv run python -m foundry_crew.workflow --env DEV --mcp-search --search-limit 22 --retry-searches 2
 ```
 
-Paste the brief and press Enter twice. Keep the full workflow unattended by default after brief entry. Append `--approvals` to enable human review. Google Docs export requires `--google-doc` and proceeds without a confirmation prompt by default.
+Paste the brief and press Enter twice. Keep the full workflow unattended by default after brief entry. Append `--approvals` to enable human review. For an authorized upload, append `--google-doc` for a native Doc or `--google-doc --pdf` for both files. Check the destination before running. The workflow uploads without confirmation by default. [Re-export a saved run](README.md#reuse-a-saved-run) to avoid repeating paid calls. The standalone writer prompts for upload.
 
 Open `runs/<run-id>/report.html` or `report.md` in the same folder. Keep evidence validation active, label strategies based on incomplete evidence as provisional, and save a partial report if a run stops before strategy generation.
 
@@ -43,4 +44,4 @@ Follow the short, lowercase imperative style in Git history, such as `lock depen
 
 ## Configuration and Secrets
 
-Preserve existing local `.env` values. Use placeholders in `.env.example`. Keep credentials out of commits, logs, screenshots and test fixtures.
+Preserve existing local `.env` values and the ignored `.google/` folder. Keep OAuth client JSON, tokens and private report URLs out of tracked docs. Use placeholders in `.env.example`. Keep credentials out of commits, logs, screenshots and test fixtures.

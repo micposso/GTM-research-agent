@@ -130,7 +130,8 @@ def generate_draft(data: ResearchInput, env: str) -> Draft:
     context = data.model_dump_json(exclude={"findings": {"__all__": {
         "source_url", "publisher_domain", "retrieved_at"
     }}})
-    task = Task(agent=agent, description=spec["description"] + "\n" + context,
+    task = Task(name="Analyst - compare offers and market evidence",
+                agent=agent, description=spec["description"] + "\n" + context,
                 expected_output=spec["expected_output"], response_model=Draft)
     return Draft.model_validate_json(task.execute_sync().raw)
 

@@ -88,7 +88,8 @@ def generate_draft(data: StrategyInput, env: str, feedback: str = "") -> Strateg
     }})
     description = spec["description"] + "\n" + context + "\nBusiness brief: " + data.brief
     description += "\n" + Limits.from_brief(data.brief).instructions() + "\n" + feedback
-    task = Task(agent=agent, description=description,
+    task = Task(name="Strategy Agent - draft the launch plan",
+                agent=agent, description=description,
                 expected_output=spec["expected_output"], response_model=StrategyDraft)
     return StrategyDraft.model_validate_json(task.execute_sync().raw)
 

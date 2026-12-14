@@ -5,3 +5,7 @@
 __pycache__/
 dist/
 runs/
+.google/
+client_secret*.json
+credentials.json
+token.json

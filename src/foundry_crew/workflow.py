@@ -2,8 +2,6 @@
 
 import argparse
 import asyncio
-from contextlib import redirect_stdout
-import os
 from pathlib import Path
 import sys
 from tempfile import mkdtemp
@@ -13,11 +11,12 @@ from crewai.flow.flow import Flow, listen, start
 from pydantic import BaseModel
 
 from .analyst import ResearchInput, analyze
+from .crew import progress, workflow_console
 from .guardrails import Limits
 from .metrics import RunMetrics, measure
 from .models import DEFAULT_ENV, PROFILES
 from .planner import generate_plan
-from .report import export, partial_report, render
+from .report import confirm_export, export, partial_report, render
 from .research import collect, research, research_mcp, search_options
 from .research_tools import allowed, approve, public_url
 from .settings import search_key, search_mcp_dir
@@ -53,6 +52,7 @@ class GTMFlow(Flow):
     @start()
     @measure("head_planner")
     async def plan_market(self) -> None:
+        progress("[1/4] Head Planner  |  Building research questions")
         self.plan = await asyncio.to_thread(generate_plan, self.brief, self.env)
         self.save("plan.json", self.plan)
 
@@ -60,6 +60,8 @@ class GTMFlow(Flow):
     @measure("research_agent")
     async def gather(self) -> None:
         self.reason = "Research did not complete."
+        progress(f"[2/4] Head Planner -> Research Agent  |  plan.json  |  "
+                 f"{len(self.plan.questions)} questions")
         if self.mcp_dir:
             result = await research_mcp(self.plan, self.mcp_dir, self.env,
                                         self.search_limit, self.retry_searches,
@@ -99,8 +101,12 @@ class GTMFlow(Flow):
         if not self.evidence.findings:
             self.reason = "No sourced findings. Analysis and strategy were skipped."
             print("No evidence. Review research.json.", file=sys.stderr)
+            progress("Stopped: no evidence. Analyst and Strategy Agent skipped.")
             return
         self.reason = "Analysis did not complete."
+        progress(f"[3/4] Research Agent -> Analyst  |  research.json  |  "
+                 f"{len(self.evidence.findings)} findings, "
+                 f"{len(self.evidence.unanswered_questions)} unanswered questions")
         self.analysis = await asyncio.to_thread(analyze, self.evidence, self.env)
         self.save("analysis.json", self.analysis)
         if not self.analysis.competitor_comparison:
@@ -120,6 +126,8 @@ class GTMFlow(Flow):
             if self.approvals and not approve("Continue to strategy despite these gaps?"):
                 self.status = 2
                 return
+        progress(f"[4/4] Analyst -> Strategy Agent  |  analysis.json  |  "
+                 f"{len(self.analysis.competitor_comparison)} offers, {len(gaps)} gaps")
         result = await asyncio.to_thread(strategize, self.context, self.env)
         self.save("strategy.json", result)
         self.status = 0
@@ -138,6 +146,11 @@ def prompt_brief() -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    display = parser.add_mutually_exclusive_group()
+    display.add_argument("--verbose", action="store_true", default=None,
+                         help="Show CrewAI tasks, answers and handoffs even in redirected logs.")
+    display.add_argument("--quiet", dest="verbose", action="store_false",
+                         help="Hide CrewAI panels and handoffs. Keep warnings and file paths.")
     parser.add_argument("--approvals", action="store_true",
                         help="Ask before paid calls, discovered hosts, gap review and uploads.")
     search_options(parser)
@@ -205,15 +218,19 @@ def main() -> int:
         print(f"Run directory: {directory}", file=sys.stderr)
         if not args.approvals:
             print("Running unattended. DEV and search can incur charges.", file=sys.stderr)
-        with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink):
+        with workflow_console(sys.stderr.isatty() if args.verbose is None else args.verbose):
             flow = GTMFlow(args.brief, args.env, hosts, args.source, directory, args.seller,
                            mcp_dir, args.search_limit, args.retry_searches, args.approvals)
             try:
                 flow.kickoff()
                 if flow.status == 0:
+                    progress("Strategy Agent -> Report Writer  |  strategy.json  |  HTML and Markdown")
                     flow.status = 1
                     flow.reason = "Report validation failed. Check the saved strategy and analysis."
                     doc = render(directory)
+                    if args.google_doc or args.pdf:
+                        progress("Report Writer -> Google Drive  |  "
+                                 + ("Google Doc and PDF" if args.pdf else "Google Doc"))
                     flow.status = (export(directory, doc, args.pdf, approvals=args.approvals)
                                    if args.google_doc or args.pdf else 0)
             finally:
@@ -226,6 +243,8 @@ def main() -> int:
         if flow.status == 0:
             print((directory / "strategy.json").read_text(encoding="utf-8"), end="", flush=True)
             print(f"Report: {directory / 'report.html'}", file=sys.stderr)
+            if args.google_doc or args.pdf:
+                confirm_export(directory, args.pdf)
         return flow.status
     except Exception:
         print("Workflow failed. Check the last saved stage and provider settings.", file=sys.stderr)

@@ -17,7 +17,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from pydantic import BaseModel, Field
 import yaml
 
-from .crew import agent_definitions
+from .crew import agent_definitions, progress
 from .discovery import category, directory_target, passages, prioritize, query_for
 from .metrics import count_question, count_research, count_search
 from .mcp_client import MAX_SEARCHES, SearchToolError, search_session, web_search
@@ -69,7 +69,8 @@ def select_quote(plan: ResearchPlan, question: str, candidates: dict[int, str], 
                   allow_delegation=False, max_retry_limit=0, max_iter=1)
     context = json.dumps({"market": plan.target_market, "sentences": candidates,
                           "question": question})
-    task = Task(agent=agent, description=spec["description"] + "\n" + context,
+    task = Task(name="Research Agent - select evidence from a source",
+                agent=agent, description=spec["description"] + "\n" + context,
                 expected_output=spec["expected_output"], response_model=Passage)
     return Passage.model_validate_json(task.execute_sync().raw)
 
@@ -150,6 +151,8 @@ async def collect_mcp(plan: ResearchPlan, directory: Path, limit: int = MAX_SEAR
         for question, query in queries.items():
             try:
                 if query not in results:
+                    progress(f"  MCP search {len(results) + 1}/{len(queries)}  |  "
+                             f"question {plan.questions.index(question) + 1}")
                     history.queries.add(query)
                     count_search()
                     results[query] = await web_search(client, query)
@@ -207,6 +210,9 @@ def research(plan: ResearchPlan, pages: Pages, env: str,
     report = Findings(findings=list(previous.findings) if previous else [], unanswered_questions=[])
     for question in dict.fromkeys(plan.questions):
         position = plan.questions.index(question) + 1
+        if pages.get(question):
+            progress(f"  Research Agent  |  question {position}/{len(plan.questions)}  |  "
+                     f"{len(pages[question])} readable pages")
         count_question(position, readable=len(pages.get(question, [])))
         existing = [f for f in report.findings if f.question == question]
         names = {f.organization.casefold() for f in existing if f.organization}
