@@ -155,6 +155,33 @@ input. An unknown DEV rate or missing usage returns a null estimate.
 Search fees and infrastructure are excluded. Tracking does not enforce
 a spending cap. See the [paired trials](docs/validation.md#paired-model-trials).
 
+## Run from self-hosted n8n
+
+Import [gtm-research.json](n8n/gtm-research.json) from file in n8n.
+This workflow calls the existing Python pipeline in one command. It requires
+a trusted self-hosted worker with [Execute Command](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.executecommand/)
+enabled. This node is disabled by default in n8n 2 and unavailable on n8n Cloud.
+Restrict workflow editing to trusted operators who may run shell commands.
+
+1. Complete the project and MCP setup below under the worker account.
+   Ensure uv is on its PATH. For Docker, install the dependencies and mount
+   the project, search server, configuration and persistent runs directory
+   inside the worker container.
+2. In **Run four agents and report writer**, adjust the Windows CMD checkout
+   path. For Ubuntu or another POSIX shell replace the part before `&&`
+   with `cd "/path/to/GTM-research-agent"` in expression mode.
+3. Save the UTF-8 brief as `runs/brief.txt` in that checkout. Create the
+   directory if needed. Keep the file unchanged until the run starts.
+4. Review **Run settings**. DEV uses Foundry, TEST uses Ollama. Both send
+   searches to the external MCP server. Foundry and searches can incur
+   charges. Defaults allow 22 searches plus 2 recovery searches. Output
+   defaults to `local`. For `doc` or `pdf` (both Doc and PDF), finish
+   Google sign-in and check the destination first. Uploads are unattended.
+5. Click **Execute workflow**. **Report and strategy** returns the strategy,
+   report paths on the worker and any verified export links. Manual node
+   output may contain the brief and private links. On failure inspect the
+   run directory for partial reports before repeating paid steps.
+
 ## Discover sources using the external search MCP
 
 Run commands from the GTM repository root. The client starts a trusted
@@ -486,7 +513,7 @@ n8n implementations. See the [architecture](docs/architecture.md) and
 | Required submission | Evidence in this repository | Work remaining |
 | --- | --- | --- |
 | CrewAI uv project | Python package, uv.lock, four agents, Flow, tests, reports and metrics | Review evidence coverage and test a combined run with export |
-| Exported n8n workflow JSON | No export found | Verify Ubuntu setup, connect MCP, execute each node through Docs Writer, remove credentials and export |
+| Exported n8n workflow JSON | [Self-hosted Python wrapper](n8n/gtm-research.json) | Verify live import and execution. Independent n8n implementation still pending |
 | Sample Google Doc | DignityCare Doc and PDF exported from a saved run, links stored locally | Review layout and sharing before submission |
 | CrewAI chatbot screenshots | No screenshots found | Capture a real interaction showing the brief, results and document link |
 | README | Setup, architecture links, test instructions and known failures | Add Ubuntu/n8n setup, artifact links and measured comparison results |

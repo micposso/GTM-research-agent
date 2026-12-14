@@ -1,0 +1,114 @@
+{
+  "name": "GTM research and launch strategy",
+  "nodes": [
+    {
+      "name": "Start manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "id": "2c7bb084-3fe3-42c1-92af-cc60af6f5430",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Run settings",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "// Choose DEV (Foundry) or TEST (Ollama). Both use external MCP search.\n// Choose local, doc, or pdf (Doc plus PDF). Check your Drive destination first.\nconst profile = 'DEV';\nconst output = 'local';\nconst searchLimit = 22;\nconst retrySearches = 2;\n\nif (!['TEST', 'DEV'].includes(profile) || !['local', 'doc', 'pdf'].includes(output))\n  throw new Error('Invalid model profile or export mode');\nif (!Number.isInteger(searchLimit) || searchLimit < 1 || searchLimit > 25 ||\n    !Number.isInteger(retrySearches) || retrySearches < 0 || retrySearches > 5)\n  throw new Error('Use 1–25 searches and 0–5 recovery searches');\nconst flags = output === 'pdf' ? ' --google-doc --pdf' : output === 'doc' ? ' --google-doc' : '';\nreturn [{json: {args: '--env ' + profile + ' --mcp-search --search-limit ' + searchLimit +\n  ' --retry-searches ' + retrySearches + flags}}];"
+      },
+      "typeVersion": 2,
+      "id": "2c7bb084-3fe3-42c1-92af-cc60af6f5431",
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "name": "Run four agents and report writer",
+      "type": "n8n-nodes-base.executeCommand",
+      "parameters": {
+        "executeOnce": true,
+        "command": "=cd /d \"C:\\dev\\SIMPLI\\GTM-research-agent\" && uv run --locked python -m foundry_crew.workflow --quiet --brief-file runs/brief.txt {{$json.args}}"
+      },
+      "typeVersion": 1,
+      "id": "2c7bb084-3fe3-42c1-92af-cc60af6f5432",
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "name": "Report and strategy",
+      "type": "n8n-nodes-base.code",
+      "parameters": {
+        "jsCode": "const {stdout, stderr} = $input.first().json;\nconst directory = stderr.match(/^Run directory: (.+)$/m)?.[1]?.trim();\nif (!directory) throw new Error('Missing run directory. Check the worker before retrying.');\nconst root = directory.replace(/\\\\/g, '/');\nlet strategy;\ntry {\n  strategy = JSON.parse(stdout);\n} catch {\n  throw new Error('Check the saved result in ' + root + ' before retrying.');\n}\nconst result = {\n  status: strategy.provisional ? 'provisional' : 'complete',\n  directory: root,\n  html: root + '/report.html',\n  markdown: root + '/report.md',\n  metrics: root + '/metrics.json',\n  gaps: strategy.research_gaps,\n  citations: strategy.citations.length,\n  strategy\n};\nif (stderr.includes('Google Drive export verified')) {\n  result.googleDoc = stderr.match(/^Google Doc: (.+)$/m)?.[1]?.trim();\n  result.pdf = stderr.match(/^PDF: (.+)$/m)?.[1]?.trim();\n}\nreturn [{json: result}];"
+      },
+      "typeVersion": 2,
+      "id": "2c7bb084-3fe3-42c1-92af-cc60af6f5433",
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "name": "Before running",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "139b44bd-469f-447a-99f4-e44df88ce119",
+      "position": [
+        -50,
+        -280
+      ],
+      "parameters": {
+        "width": 1000,
+        "height": 210,
+        "content": "## GTM research · self-hosted n8n\n1. Set the worker checkout path in **Run four agents and report writer**. The default command uses Windows CMD.\n2. Save your UTF-8 brief in **runs/brief.txt** on the worker. Review **Run settings** before clicking Execute.\n3. **Foundry and MCP searches may incur charges.** The default saves locally. Google exports upload without prompting.\n\nHead Planner → Research Agent → Analyst → Strategy Agent → Report Writer. On failure check runs/ for partial work before retrying."
+      }
+    }
+  ],
+  "connections": {
+    "Start manually": {
+      "main": [
+        [
+          {
+            "node": "Run settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run settings": {
+      "main": [
+        [
+          {
+            "node": "Run four agents and report writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run four agents and report writer": {
+      "main": [
+        [
+          {
+            "node": "Report and strategy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}
